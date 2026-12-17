@@ -1,0 +1,377 @@
+.page {
+  max-width: 1260px;
+  margin: 37px auto 0;
+  color: #481027;
+}
+.heading {
+  height: 150px;
+  display: flex;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.heading h1 {
+  font:
+    clamp(2.5rem, 4vw, 3.7rem)/1.05 Georgia,
+    serif;
+  margin: 5px 0 7px;
+  letter-spacing: -1.5px;
+}
+.heading p {
+  margin: 0;
+  font-size: 1.16rem;
+}
+.heading img {
+  width: 48%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+  opacity: 0.78;
+}
+.eyebrow {
+  font-size: 0.69rem !important;
+  font-weight: 800 !important;
+  color: #9b624c;
+  letter-spacing: 0.1em;
+}
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  list-style: none;
+  padding: 0 16px 13px;
+  margin: 10px 0 38px;
+  border-bottom: 1px solid #ecd8ca;
+}
+.stepper li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  position: relative;
+  color: #5f3540;
+  white-space: nowrap;
+}
+.stepper li:not(:last-child):after {
+  position: absolute;
+  content: "";
+  height: 1px;
+  background: #ddbaa7;
+  top: 22px;
+  left: 152px;
+  right: 20px;
+}
+.stepper span {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e8c9b6;
+  border-radius: 50%;
+  background: #fff8f1;
+}
+.stepper .active {
+  color: #5c1030;
+  font-weight: 800;
+}
+.stepper .active span {
+  background: #681337;
+  color: #fff;
+  border-color: #681337;
+}
+.stepper .active:before {
+  content: "";
+  position: absolute;
+  bottom: -14px;
+  left: -16px;
+  width: 200px;
+  height: 4px;
+  background: #661333;
+  border-radius: 5px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(290px, 0.9fr);
+  gap: 32px;
+}
+.dropzone {
+  min-height: 394px;
+  border: 1.5px dashed #c88f78;
+  border-radius: 17px;
+  background: linear-gradient(130deg, #fff9f3, #fff0e4);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 30px;
+}
+.dropzone h2,
+.tips h2,
+.how h2,
+.contributor h2 {
+  font:
+    700 1.65rem Georgia,
+    serif;
+  margin: 11px 0 7px;
+}
+.dropzone > p {
+  margin: 0 0 23px;
+  font-size: 1.02rem;
+}
+.uploadIcon {
+  font-size: 48px;
+  color: #9b5164;
+  line-height: 1;
+}
+.choose {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: #671337;
+  color: white;
+  border: 0;
+  border-radius: 13px;
+  padding: 15px 29px;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.supported {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  margin-top: 28px;
+  color: #735662;
+}
+.supported i {
+  height: 19px;
+  border-left: 1px solid #dab9a8;
+}
+.hidden {
+  display: none;
+}
+.file {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  margin: 2px 0 18px;
+  padding: 11px 13px;
+  background: #fffaf4;
+  border: 1px solid #ead4c5;
+  border-radius: 10px;
+  max-width: 380px;
+  width: 100%;
+}
+.file div {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.file small {
+  color: #865f6a;
+}
+.file button {
+  border: 0;
+  background: transparent;
+  color: #781b3b;
+  cursor: pointer;
+}
+.error {
+  color: #9d1833 !important;
+  font-weight: 700;
+  margin: 13px 0 0 !important;
+}
+.tips,
+.how,
+.contributor,
+.privacy {
+  background: rgba(255, 246, 237, 0.7);
+  border: 1px solid #eedbce;
+  border-radius: 17px;
+}
+.tips {
+  margin-top: 21px;
+  padding: 19px 23px;
+}
+.tips h2 {
+  font-size: 1.45rem;
+  margin: 0 0 19px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tipGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 19px;
+}
+.tipGrid article {
+  display: grid;
+  gap: 8px;
+}
+.tipGrid b {
+  font-size: 0.91rem;
+}
+.tipGrid p {
+  font-size: 0.81rem;
+  line-height: 1.35;
+  margin: 0;
+  color: #63424b;
+}
+.sideColumn {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+.how {
+  padding: 18px 21px;
+}
+.how h2 {
+  margin: 0 0 16px;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.how ol {
+  display: grid;
+  gap: 17px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.how li {
+  display: grid;
+  grid-template-columns: 47px 1fr;
+  gap: 12px;
+}
+.how li > span {
+  display: grid;
+  place-items: center;
+  background: #fffdf8;
+  color: #76183a;
+  border-radius: 11px;
+  font-size: 22px;
+}
+.how b {
+  font-size: 0.94rem;
+}
+.how p {
+  font-size: 0.82rem;
+  line-height: 1.35;
+  margin: 3px 0 0;
+}
+.contributor {
+  padding: 18px 21px;
+}
+.contributor h2 {
+  font-size: 1.35rem;
+  margin: 4px 0;
+}
+.contributor label {
+  display: block;
+  color: #795765;
+  font-size: 0.85rem;
+  margin-bottom: 11px;
+}
+.contributor select,
+.create input {
+  width: 100%;
+  border: 1px solid #ddbca9;
+  background: #fffaf5;
+  border-radius: 9px;
+  padding: 11px;
+  color: #552138;
+}
+.addPerson {
+  border: 0;
+  background: transparent;
+  color: #76183a;
+  font-weight: 800;
+  padding: 13px 0 0;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  cursor: pointer;
+}
+.create {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.create button {
+  border: 0;
+  border-radius: 8px;
+  background: #681337;
+  color: #fff;
+  padding: 0 13px;
+  font-weight: 700;
+}
+.privacy {
+  padding: 16px;
+  display: flex;
+  gap: 12px;
+  background: #f8e6d1;
+}
+.privacy > b {
+  font:
+    700 1rem Georgia,
+    serif;
+}
+.privacy p {
+  font-size: 0.77rem;
+  line-height: 1.4;
+  margin: 4px 0 0;
+}
+.demo {
+  margin: 25px 0 0;
+  color: #855664;
+  font-size: 0.79rem;
+}
+.demo b {
+  color: #701536;
+}
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .sideColumn {
+    grid-template-columns: 1fr 1fr;
+  }
+  .privacy {
+    grid-column: span 2;
+  }
+  .stepper li:not(:last-child):after {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .heading {
+    height: auto;
+  }
+  .heading img {
+    display: none;
+  }
+  .stepper {
+    overflow: auto;
+    gap: 28px;
+    grid-template-columns: repeat(4, max-content);
+    padding-left: 0;
+  }
+  .stepper .active:before {
+    left: 0;
+  }
+  .sideColumn,
+  .tipGrid {
+    grid-template-columns: 1fr;
+  }
+  .privacy {
+    grid-column: auto;
+  }
+  .dropzone {
+    min-height: 340px;
+  }
+  .layout {
+    gap: 19px;
+  }
+}
+.start { display:inline-flex; align-items:center; justify-content:center; margin-top:12px; background:#671337; color:white; border:0; border-radius:13px; padding:13px 22px; font-weight:700; }
+.progress { display:grid; gap:8px; width:min(100%,380px); margin-top:18px; font-size:14px; }
+.progress progress { width:100%; accent-color:#671337; }

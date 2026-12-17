@@ -10,6 +10,8 @@ import type {
 import { contributors, type Database } from "@tadka/db";
 import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { ensureUser } from "./user-bootstrap.js";
+import { MissingResourceError } from "../errors.js";
+import { findOwnedAsset } from "./database.js";
 
 type ContributorRow = typeof contributors.$inferSelect;
 
@@ -39,6 +41,7 @@ export class DrizzleContributorRepository implements ContributorRepository {
 
   public async create(auth: AuthContext, input: CreateContributorInput): Promise<Contributor> {
     await ensureUser(this.db, auth);
+    if (input.profileImageAssetId) await findOwnedAsset(this.db, auth, input.profileImageAssetId);
     const [row] = await this.db.insert(contributors).values({
       ownerUserId: auth.userId,
       displayName: input.displayName,
@@ -62,12 +65,14 @@ export class DrizzleContributorRepository implements ContributorRepository {
   }
 
   public async update(auth: AuthContext, contributorId: Id, input: UpdateContributorInput): Promise<Contributor> {
+    if (input.profileImageAssetId) await findOwnedAsset(this.db, auth, input.profileImageAssetId);
     const [row] = await this.db.update(contributors).set({ ...input, updatedAt: sql`now()` }).where(activeForOwner(auth, contributorId)).returning();
-    if (!row) throw new Error("Contributor not found");
+    if (!row) throw new MissingResourceError("Contributor");
     return toContributor(row);
   }
 
   public async archive(auth: AuthContext, contributorId: Id): Promise<void> {
-    await this.db.update(contributors).set({ archivedAt: sql`now()`, updatedAt: sql`now()` }).where(activeForOwner(auth, contributorId));
+    const rows = await this.db.update(contributors).set({ archivedAt: sql`now()`, updatedAt: sql`now()` }).where(activeForOwner(auth, contributorId)).returning({ id: contributors.id });
+    if (!rows.length) throw new MissingResourceError("Contributor");
   }
 }

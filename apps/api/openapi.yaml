@@ -8,6 +8,17 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /media/{assetId}/jobs:
+    parameters: [ { name: assetId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } } ]
+    post:
+      summary: Queue a processing job for an owned uploaded original video and contributor
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateProcessingJob' } } } }
+      responses: { '201': { $ref: '#/components/responses/ProcessingJobSuccess' }, '404': { $ref: '#/components/responses/NotFound' }, '409': { $ref: '#/components/responses/Conflict' }, '422': { $ref: '#/components/responses/ValidationError' }, '503': { description: Private video storage temporarily unavailable } }
+  /jobs/{jobId}:
+    parameters: [ { name: jobId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } } ]
+    get:
+      summary: Get the authenticated owner's safe processing status
+      responses: { '200': { $ref: '#/components/responses/ProcessingJobSuccess' }, '404': { $ref: '#/components/responses/NotFound' }, '422': { $ref: '#/components/responses/ValidationError' } }
   /media/upload-intents:
     post:
       summary: Create a short-lived private S3 video upload URL for the authenticated owner
@@ -80,6 +91,7 @@ paths:
     get: { summary: Get one recipe version and its evidence-safe details, responses: { '200': { $ref: '#/components/responses/RecipeSuccess' }, '404': { $ref: '#/components/responses/NotFound' } } }
     put:
       summary: Update editable content without deleting omitted media or provenance
+      description: Send existing ingredient and instruction IDs when editing their text. Existing items cannot currently be removed. Evidence links must belong to this recipe and visual observations must belong to its original video. Links are additive and remain when omitted.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateRecipe' } } } }
       responses: { '200': { $ref: '#/components/responses/RecipeSuccess' } }
     delete: { summary: Archive recipe version; original video is retained under storage policy, responses: { '204': { description: Archived } } }
@@ -90,6 +102,25 @@ components:
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
   schemas:
+    CreateProcessingJob:
+      type: object
+      additionalProperties: false
+      required: [contributorId]
+      properties: { contributorId: { $ref: '#/components/schemas/Uuid' } }
+    ProcessingJob:
+      type: object
+      required: [id, sourceVideoAssetId, contributorId, status, progressPercent, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        sourceVideoAssetId: { $ref: '#/components/schemas/Uuid' }
+        contributorId: { $ref: '#/components/schemas/Uuid' }
+        status: { enum: [uploaded, queued, preprocessing, transcribing, analyzing, generating_candidate, candidate_ready, failed] }
+        progressPercent: { type: integer, minimum: 0, maximum: 100 }
+        recipeCandidateId: { $ref: '#/components/schemas/Uuid' }
+        failureCode: { type: string }
+        failureMessage: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     Uuid: { type: string, format: uuid }
     CreateUploadIntent:
       type: object
@@ -122,6 +153,7 @@ components:
     Envelope: { type: object, required: [success, data], properties: { success: { const: true }, data: {} } }
     Error: { type: object, required: [success, error], properties: { success: { const: false }, error: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, details: {} } } } }
   responses:
+    ProcessingJobSuccess: { description: Safe owner-scoped processing status, content: { application/json: { schema: { type: object, required: [success, data], properties: { success: { const: true }, data: { $ref: '#/components/schemas/ProcessingJob' } } } } } }
     UploadIntentSuccess: { description: Short-lived private upload intent, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
     ContributorSuccess: { description: Success, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
     ContributorList: { description: Success, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }

@@ -1,0 +1,2 @@
+ALTER TABLE "processing_jobs" ADD COLUMN "contributor_id" uuid;--> statement-breakpoint
+ALTER TABLE "processing_jobs" ADD CONSTRAINT "processing_jobs_contributor_id_contributors_id_fk" FOREIGN KEY ("contributor_id") REFERENCES "public"."contributors"("id") ON DELETE no action ON UPDATE no action;

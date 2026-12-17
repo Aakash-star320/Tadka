@@ -1,0 +1,1 @@
+ALTER TABLE "media_assets" ADD COLUMN "upload_completed_at" timestamp with time zone;

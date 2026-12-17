@@ -50,7 +50,10 @@ export const createRecipeSchema = z.object({
 export type CreateRecipeInput = z.infer<typeof createRecipeSchema>;
 
 /** PUT replaces user-editable recipe content only; media and provenance survive unless explicitly changed. */
-export const updateRecipeSchema = createRecipeSchema.partial();
+export const updateRecipeSchema = createRecipeSchema.partial().extend({
+  ingredients: z.array(ingredientSchema).optional(),
+  instructions: z.array(instructionSchema).optional(),
+});
 export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema>;
 
 export const recipeSearchQuerySchema = pageQuerySchema.extend({

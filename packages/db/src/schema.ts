@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -13,6 +14,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 const id = (name: string) => uuid(name).defaultRandom().primaryKey();
 const createdAt = timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
@@ -63,6 +65,8 @@ export const mediaAssets = pgTable("media_assets", {
   byteSize: integer("byte_size").notNull(),
   durationSeconds: real("duration_seconds"),
   sourceAssetId: uuid("source_asset_id"),
+  /** Marked only after the owner confirms a verified private upload. */
+  uploadCompletedAt: timestamp("upload_completed_at", { withTimezone: true }),
   createdAt,
 }, (table) => [index("media_assets_owner_kind_idx").on(table.ownerUserId, table.kind)]);
 
@@ -165,10 +169,32 @@ export const evidenceItems = pgTable("evidence_items", {
   createdAt,
 });
 
+/** Each role keeps the kind of supported ingredient claim separate. */
+export const ingredientEvidenceLinks = pgTable("ingredient_evidence_links", {
+  ingredientId: uuid("ingredient_id").notNull().references(() => ingredients.id),
+  evidenceId: uuid("evidence_id").notNull().references(() => evidenceItems.id),
+  role: varchar("role", { length: 20 }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.ingredientId, table.evidenceId, table.role] }),
+  check("ingredient_evidence_role_check", sql`${table.role} IN ('ingredient', 'quantity', 'suggestion')`),
+]);
+
+export const instructionEvidenceLinks = pgTable("instruction_evidence_links", {
+  instructionId: uuid("instruction_id").notNull().references(() => instructions.id),
+  evidenceId: uuid("evidence_id").notNull().references(() => evidenceItems.id),
+}, (table) => [primaryKey({ columns: [table.instructionId, table.evidenceId] })]);
+
+export const instructionObservationLinks = pgTable("instruction_observation_links", {
+  instructionId: uuid("instruction_id").notNull().references(() => instructions.id),
+  observationId: uuid("observation_id").notNull().references(() => visualObservations.id),
+}, (table) => [primaryKey({ columns: [table.instructionId, table.observationId] })]);
+
 export const processingJobs = pgTable("processing_jobs", {
   id: id("id"),
   ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
   sourceVideoAssetId: uuid("source_video_asset_id").notNull().references(() => mediaAssets.id),
+  /** Nullable for legacy jobs; new candidate jobs require an owner-scoped contributor. */
+  contributorId: uuid("contributor_id").references(() => contributors.id),
   status: processingStatus("status").default("uploaded").notNull(),
   progressPercent: integer("progress_percent").default(0).notNull(),
   recipeCandidateId: uuid("recipe_candidate_id").references(() => recipeVersions.id),
@@ -176,7 +202,11 @@ export const processingJobs = pgTable("processing_jobs", {
   failureMessage: varchar("failure_message", { length: 1_000 }),
   createdAt,
   updatedAt,
-}, (table) => [index("processing_jobs_owner_status_idx").on(table.ownerUserId, table.status)]);
+}, (table) => [
+  index("processing_jobs_owner_status_idx").on(table.ownerUserId, table.status),
+  uniqueIndex("processing_jobs_active_asset_unique").on(table.sourceVideoAssetId)
+    .where(sql`${table.status} IN ('queued', 'preprocessing', 'transcribing', 'analyzing', 'generating_candidate')`),
+]);
 
 export const generatedClips = pgTable("generated_clips", {
   id: id("id"),

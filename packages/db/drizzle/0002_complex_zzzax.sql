@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "processing_jobs_active_asset_unique" ON "processing_jobs" USING btree ("source_video_asset_id") WHERE "processing_jobs"."status" IN ('queued', 'preprocessing', 'transcribing', 'analyzing', 'generating_candidate');

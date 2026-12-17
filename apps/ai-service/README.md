@@ -1,5 +1,78 @@
-# `tadka-ai-service`
+# Internal media worker
 
-FastAPI internal worker/service boundary for media preprocessing, transcription, blurred-frame analysis, structured recipe generation, grounded assistant responses, and optional TTS adapters.
+The first worker is an explicitly enabled **development-only** database poller.
+It claims queued jobs atomically with PostgreSQL `FOR UPDATE SKIP LOCKED`, checks
+that the original asset and contributor belong to the job owner, downloads the
+original through server-side S3 permissions, and extracts local audio with FFmpeg.
+It then saves an empty, clearly marked candidate. It does **not** transcribe the
+audio, analyze images, generate a recipe, or claim that inference happened.
 
-It must never send unblurred sampled frames to an external visual AI provider.
+Install dependencies in an isolated Python environment using `pip install -r
+requirements.txt`, install FFmpeg on the worker machine, and run `python
+worker.py` with `TADKA_WORKER_MODE=development`, `DATABASE_URL`,
+`S3_MEDIA_BUCKET`, and optionally `AWS_REGION` set. AWS credentials must use a
+server-side role or standard AWS credential chain. No public FastAPI endpoint is
+provided. The database connection validates RDS TLS using the checked-in Sydney
+CA bundle, and the configured database hostname must match the certificate.
+
+Temporary local media is removed when each job finishes. The original video is
+never sent to an AI provider. `face_blur.py` is a local preprocessing adapter,
+not a guarantee of anonymity: OpenCV's frontal-face detector can miss faces,
+especially profiles and occluded faces. It is **not wired to an external model**.
+Before enabling visual analysis, implement a fail-closed frame sampling path,
+confirm its privacy policy and test its recall on representative videos.
+
+`Transcriber` and `VisualAnalyzer` are adapter interfaces; nonempty transcript
+results are currently rejected until shared-contract validation and proper
+evidence persistence are implemented. A visual adapter failure is nonfatal and
+leaves quantities undetermined. Model access, AWS Transcribe staging and cleanup,
+and Bedrock region/permissions remain to be configured explicitly. Do not use
+the development worker in production.
+
+An interrupted worker leaves an in-flight job in its last state. There is no
+claim lease or heartbeat in the existing schema: do not automatically requeue
+these jobs until a safe recovery mechanism is designed. A separate maintenance
+operation should determine whether a worker is still active before recovery.
+
+Run tests from this directory with `python -m unittest -v test_worker.py`.
+
+## Standalone Hinglish transcription test
+
+`transcribe_sample.py` is a separate experiment, not integrated into the worker.
+It extracts mono audio with FFmpeg, temporarily uploads it to a private S3 bucket,
+and starts an Amazon Transcribe batch job with `hi-IN` and `en-IN` multilingual
+identification. The original video is not uploaded. The AWS JSON, including raw
+transcript and word timestamps, is saved locally without overwriting an existing
+file. No transcript is written to the recipe database.
+
+From the repository root, with AWS credentials already configured using the
+standard AWS credential chain and a private Sydney bucket named in `S3_MEDIA_BUCKET`:
+
+```powershell
+apps/ai-service/.venv/Scripts/python.exe apps/ai-service/transcribe_sample.py 'C:\Users\ankit\Downloads\food_sample_video.mp4'
+```
+
+The output defaults to `uploads/transcription-test.json` (gitignored). Supply
+`--bucket`, `--region`, or `--output` to override these settings. The bucket must
+be private, in the same region as Transcribe, and the configured identity must have
+appropriate S3 and Transcribe permissions. Temporary audio and AWS transcript
+objects use a random `transcription-tests/` prefix. They are deleted after a
+known terminal result and successful local save, except the audio is also removed
+after a known failure. If job submission or polling fails or times out, the input
+is retained so an in-flight job does not lose its source; inspect the AWS console
+and clean up the specific test objects when no longer needed. Bucket versioning
+may retain old versions even after deletion. Transcribe job records remain in AWS.
+AWS may retain content according to its service policy. No automatic bulk deletion
+or bucket-policy changes are performed.
+
+Test locally with `python -m unittest -v test_transcribe_sample.py test_worker.py`.
+
+## Standalone transcript-to-recipe experiment
+
+`recipe_sample.py` sends a local Transcribe transcript to Sydney Nova Pro and
+stores an experimental JSON candidate under `uploads/`; it does not update the
+worker or database. It verifies that cited word IDs exist, but this does not prove
+that the words support a claim, that a quantity is exact, or that speech timestamps
+mark actual cooking actions. The first sample returned sparse evidence references,
+omitted frying oil from the ingredient list, and classified a water temperature as
+a quantity. It must not be used as an approved recipe or production pipeline.

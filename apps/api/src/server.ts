@@ -11,6 +11,11 @@ import { MediaService } from "./modules/media/media.service.js";
 import { createUserBootstrapMiddleware } from "./middleware/bootstrap-user.js";
 import { UserBootstrapService } from "./modules/users/user-bootstrap.service.js";
 import { ensureUser } from "./repositories/user-bootstrap.js";
+import { DrizzleJobRepository } from "./repositories/drizzle-job.repository.js";
+import { JobService } from "./modules/jobs/job.service.js";
+import { S3ObjectVerifier } from "./modules/jobs/s3-object-verifier.js";
+import { DrizzleRecipeRepository } from "./repositories/recipe.repository.js";
+import { DrizzleCollectionRepository } from "./repositories/collection.repository.js";
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env") });
 
@@ -20,11 +25,15 @@ if (!process.env.AWS_REGION || !process.env.S3_MEDIA_BUCKET) throw new Error("AW
 if (!process.env.WEB_ORIGIN) throw new Error("WEB_ORIGIN is required");
 const { db } = createDatabase(databaseUrl);
 const authConfig = readCognitoAuthConfig(process.env);
+const s3 = new S3Client({ region: process.env.AWS_REGION });
 const app = createApp({
   authenticate: createCognitoAuthenticator(authConfig),
   bootstrapUser: createUserBootstrapMiddleware(new UserBootstrapService({ ensureUser: (auth) => ensureUser(db, auth) })),
   contributorRepository: new DrizzleContributorRepository(db),
-  mediaService: new MediaService(db, new S3Client({ region: process.env.AWS_REGION }), process.env.S3_MEDIA_BUCKET),
+  recipeRepository: new DrizzleRecipeRepository(db),
+  collectionRepository: new DrizzleCollectionRepository(db),
+  mediaService: new MediaService(db, s3, process.env.S3_MEDIA_BUCKET),
+  jobService: new JobService(new DrizzleJobRepository(db), new S3ObjectVerifier(s3, process.env.S3_MEDIA_BUCKET)),
   corsOrigin: process.env.WEB_ORIGIN,
 });
 app.listen(Number(process.env.PORT ?? 3001));

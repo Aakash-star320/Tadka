@@ -1,10 +1,11 @@
-import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { mediaAssets, type Database } from "@tadka/db";
 import type { AuthContext, CreateUploadIntentInput, UploadIntentResponse } from "@tadka/contracts";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { AppError } from "../../errors.js";
+import { S3ObjectVerifier } from "../jobs/s3-object-verifier.js";
 
 export class MediaService {
   public constructor(private readonly db: Database, private readonly s3: S3Client, private readonly bucket: string) {}
@@ -18,9 +19,9 @@ export class MediaService {
   }
 
   public async confirmUpload(auth: AuthContext, assetId: string): Promise<void> {
-    const [asset] = await this.db.select().from(mediaAssets).where(and(eq(mediaAssets.id, assetId), eq(mediaAssets.ownerUserId, auth.userId))).limit(1);
+    const [asset] = await this.db.select().from(mediaAssets).where(and(eq(mediaAssets.id, assetId), eq(mediaAssets.ownerUserId, auth.userId), eq(mediaAssets.kind, "original_video"))).limit(1);
     if (!asset) throw new AppError(404, "MEDIA_NOT_FOUND", "Media asset not found");
-    try { await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: asset.storageKey })); }
-    catch { throw new AppError(409, "UPLOAD_NOT_COMPLETE", "The upload is not available yet"); }
+    await new S3ObjectVerifier(this.s3, this.bucket).verify(asset.storageKey, asset.byteSize, asset.mimeType);
+    await this.db.update(mediaAssets).set({ uploadCompletedAt: new Date() }).where(and(eq(mediaAssets.id, assetId), eq(mediaAssets.ownerUserId, auth.userId), eq(mediaAssets.kind, "original_video")));
   }
 }

@@ -1,4 +1,7 @@
 export type AccessTokenProvider = () => Promise<string | null>;
+export class ApiRequestError extends Error {
+  constructor(public readonly status: number, message: string) { super(message); }
+}
 
 /**
  * The browser never receives AWS credentials. This client only forwards a
@@ -18,7 +21,12 @@ export function createApiClient(accessTokenProvider: AccessTokenProvider) {
         ...init.headers,
       },
     });
-    if (!response.ok) throw new Error(`API request failed with ${response.status}`);
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { error?: { message?: unknown } } | null;
+      const message = typeof body?.error?.message === "string" ? body.error.message : `Request failed (${response.status}). Please try again.`;
+      throw new ApiRequestError(response.status, message);
+    }
+    if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
   };
 }

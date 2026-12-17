@@ -19,3 +19,13 @@ This document distinguishes decisions already made from working implementation c
 
 1. S3 retention and user-requested deletion policy.
 2. Exact Bedrock model/region access and pricing.
+
+## Phase 2 job attribution
+
+The user approved recording a contributor on each new processing job. The nullable
+foreign key preserves existing job rows; job creation validates that the selected
+contributor belongs to the authenticated owner. A partial unique index prevents
+concurrent active jobs for the same source asset while allowing retries after failure.
+Original media now records verified upload completion, so a job cannot start before
+the authenticated owner calls the completion endpoint. Existing asset rows have no
+marker and must be confirmed again; no historical completion state is assumed.

@@ -1,0 +1,119 @@
+openapi: 3.1.0
+info:
+  title: Tadka Application API
+  version: 0.1.0
+  description: Owner-scoped API for contributor-specific family recipe versions.
+servers:
+  - url: /api
+security:
+  - bearerAuth: []
+paths:
+  /contributors:
+    post:
+      summary: Create a contributor
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateContributor' } } } }
+      responses: { '201': { $ref: '#/components/responses/ContributorSuccess' }, '422': { $ref: '#/components/responses/ValidationError' } }
+    get:
+      summary: List the authenticated user's contributors
+      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
+      responses: { '200': { $ref: '#/components/responses/ContributorList' } }
+  /contributors/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Get a contributor, responses: { '200': { $ref: '#/components/responses/ContributorSuccess' }, '404': { $ref: '#/components/responses/NotFound' } } }
+    put:
+      summary: Update editable contributor details
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateContributor' } } } }
+      responses: { '200': { $ref: '#/components/responses/ContributorSuccess' }, '422': { $ref: '#/components/responses/ValidationError' } }
+    delete: { summary: Archive contributor while retaining recipe attribution, responses: { '204': { description: Archived } } }
+  /collections:
+    post:
+      summary: Create a collection
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateCollection' } } } }
+      responses: { '201': { $ref: '#/components/responses/CollectionSuccess' } }
+    get: { summary: List collections, responses: { '200': { $ref: '#/components/responses/CollectionList' } } }
+  /collections/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get: { summary: Get a collection, responses: { '200': { $ref: '#/components/responses/CollectionSuccess' } } }
+    put:
+      summary: Update collection
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateCollection' } } } }
+      responses: { '200': { $ref: '#/components/responses/CollectionSuccess' } }
+    delete: { summary: Archive collection without deleting recipes, responses: { '204': { description: Archived } } }
+  /collections/{id}/recipes:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      summary: Associate an owned recipe version with a collection
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [recipeId], properties: { recipeId: { $ref: '#/components/schemas/Uuid' } } } } } }
+      responses: { '204': { description: Associated }, '409': { $ref: '#/components/responses/Conflict' } }
+  /collections/{id}/recipes/{recipeId}:
+    parameters: [ { $ref: '#/components/parameters/Id' }, { name: recipeId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } } ]
+    delete: { summary: Remove association only; recipe remains intact, responses: { '204': { description: Removed } } }
+  /recipes:
+    post:
+      summary: Create a manually entered or reviewed AI-generated recipe version
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateRecipe' } } } }
+      responses: { '201': { $ref: '#/components/responses/RecipeSuccess' }, '422': { $ref: '#/components/responses/ValidationError' } }
+    get:
+      summary: List recipe versions owned by caller
+      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
+      responses: { '200': { $ref: '#/components/responses/RecipeList' } }
+  /recipes/search:
+    get:
+      summary: Search recipe title, ingredients, contributor, and collections
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 120 } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses: { '200': { $ref: '#/components/responses/RecipeList' }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /recipes/{recipeId}:
+    parameters: [ { name: recipeId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } } ]
+    get: { summary: Get one recipe version and its evidence-safe details, responses: { '200': { $ref: '#/components/responses/RecipeSuccess' }, '404': { $ref: '#/components/responses/NotFound' } } }
+    put:
+      summary: Update editable content without deleting omitted media or provenance
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateRecipe' } } } }
+      responses: { '200': { $ref: '#/components/responses/RecipeSuccess' } }
+    delete: { summary: Archive recipe version; original video is retained under storage policy, responses: { '204': { description: Archived } } }
+components:
+  securitySchemes: { bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+  schemas:
+    Uuid: { type: string, format: uuid }
+    CreateContributor:
+      type: object
+      required: [displayName]
+      properties: { displayName: { type: string, minLength: 1, maxLength: 160 }, relationshipLabel: { type: string, maxLength: 120 }, description: { type: string, maxLength: 2000 }, profileImageAssetId: { $ref: '#/components/schemas/Uuid' } }
+    CreateCollection:
+      type: object
+      required: [name]
+      properties: { name: { type: string, minLength: 1, maxLength: 160 }, description: { type: string, maxLength: 2000 }, coverImageAssetId: { $ref: '#/components/schemas/Uuid' } }
+    Quantity:
+      type: object
+      required: [displayText, source, certainty]
+      properties: { displayText: { type: string }, originalSpokenText: { type: string }, source: { enum: [contributor_speech, visual_observation, ai_inference, user_edit, general_cooking_advice] }, certainty: { enum: [confirmed, probable, uncertain] } }
+    Ingredient:
+      type: object
+      required: [position, name]
+      properties: { position: { type: integer, minimum: 1 }, name: { type: string }, preparationNote: { type: string }, quantity: { $ref: '#/components/schemas/Quantity' } }
+    Instruction:
+      type: object
+      required: [position, text]
+      properties: { position: { type: integer, minimum: 1 }, text: { type: string }, tip: { type: string }, visualCue: { type: string }, timestamp: { type: object, properties: { startSeconds: { type: number, minimum: 0 }, endSeconds: { type: number, exclusiveMinimum: 0 }, certainty: { enum: [confirmed, probable, uncertain] } } } }
+    CreateRecipe:
+      type: object
+      required: [title]
+      properties: { title: { type: string, minLength: 1, maxLength: 200 }, description: { type: string }, contributorId: { $ref: '#/components/schemas/Uuid' }, dishFamilyId: { $ref: '#/components/schemas/Uuid' }, collectionIds: { type: array, items: { $ref: '#/components/schemas/Uuid' } }, originalVideoAssetId: { $ref: '#/components/schemas/Uuid' }, ingredients: { type: array, items: { $ref: '#/components/schemas/Ingredient' } }, instructions: { type: array, items: { $ref: '#/components/schemas/Instruction' } } }
+    Envelope: { type: object, required: [success, data], properties: { success: { const: true }, data: {} } }
+    Error: { type: object, required: [success, error], properties: { success: { const: false }, error: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, details: {} } } } }
+  responses:
+    ContributorSuccess: { description: Success, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+    ContributorList: { description: Success, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+    CollectionSuccess: { description: Success, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+    CollectionList: { description: Success, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+    RecipeSuccess: { description: Success, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+    RecipeList: { description: Success, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+    ValidationError: { description: Validation error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: Conflict, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }

@@ -1,0 +1,24 @@
+{
+  "name": "@tadka/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./domain": "./src/domain.ts",
+    "./api": "./src/api.ts",
+    "./auth": "./src/auth.ts",
+    "./processing": "./src/processing.ts",
+    "./repositories": "./src/repositories.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "eslint src",
+    "format": "prettier --check src"
+  },
+  "dependencies": {
+    "zod": "^3.24.0"
+  }
+}

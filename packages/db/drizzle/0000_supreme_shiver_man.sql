@@ -12,7 +12,7 @@ CREATE TABLE "collection_recipe_versions" (
 --> statement-breakpoint
 CREATE TABLE "collections" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"owner_user_id" uuid NOT NULL,
+	"owner_user_id" varchar(255) NOT NULL,
 	"name" varchar(160) NOT NULL,
 	"description" text,
 	"cover_image_asset_id" uuid,
@@ -23,7 +23,7 @@ CREATE TABLE "collections" (
 --> statement-breakpoint
 CREATE TABLE "contributors" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"owner_user_id" uuid NOT NULL,
+	"owner_user_id" varchar(255) NOT NULL,
 	"display_name" varchar(160) NOT NULL,
 	"relationship_label" varchar(120),
 	"description" text,
@@ -35,7 +35,7 @@ CREATE TABLE "contributors" (
 --> statement-breakpoint
 CREATE TABLE "dish_families" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"owner_user_id" uuid NOT NULL,
+	"owner_user_id" varchar(255) NOT NULL,
 	"canonical_name" varchar(200) NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -55,7 +55,7 @@ CREATE TABLE "evidence_items" (
 --> statement-breakpoint
 CREATE TABLE "generated_clips" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"owner_user_id" uuid NOT NULL,
+	"owner_user_id" varchar(255) NOT NULL,
 	"source_video_asset_id" uuid NOT NULL,
 	"clip_asset_id" uuid NOT NULL,
 	"start_seconds" real NOT NULL,
@@ -96,7 +96,7 @@ CREATE TABLE "instructions" (
 --> statement-breakpoint
 CREATE TABLE "media_assets" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"owner_user_id" uuid NOT NULL,
+	"owner_user_id" varchar(255) NOT NULL,
 	"kind" "media_kind" NOT NULL,
 	"storage_key" varchar(1024) NOT NULL,
 	"mime_type" varchar(120) NOT NULL,
@@ -109,7 +109,7 @@ CREATE TABLE "media_assets" (
 --> statement-breakpoint
 CREATE TABLE "processing_jobs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"owner_user_id" uuid NOT NULL,
+	"owner_user_id" varchar(255) NOT NULL,
 	"source_video_asset_id" uuid NOT NULL,
 	"status" "processing_status" DEFAULT 'uploaded' NOT NULL,
 	"progress_percent" integer DEFAULT 0 NOT NULL,
@@ -122,7 +122,7 @@ CREATE TABLE "processing_jobs" (
 --> statement-breakpoint
 CREATE TABLE "recipe_versions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"owner_user_id" uuid NOT NULL,
+	"owner_user_id" varchar(255) NOT NULL,
 	"dish_family_id" uuid,
 	"contributor_id" uuid,
 	"title" varchar(200) NOT NULL,
@@ -147,7 +147,7 @@ CREATE TABLE "transcript_segments" (
 );
 --> statement-breakpoint
 CREATE TABLE "users" (
-	"id" uuid PRIMARY KEY NOT NULL,
+	"id" varchar(255) PRIMARY KEY NOT NULL,
 	"email" varchar(320),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL

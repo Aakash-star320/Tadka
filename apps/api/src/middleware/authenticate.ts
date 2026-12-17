@@ -1,27 +1,46 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { CognitoJwtVerifier } from "aws-jwt-verify";
 import type { RequestHandler } from "express";
+import type { AuthContext } from "@tadka/contracts";
 import { AppError } from "../errors.js";
 
 /**
- * Production adapter for Supabase Auth asymmetric JWTs. The rest of the API
- * sees only request.auth.userId and is independent of Supabase.
+ * Production adapter for Cognito access tokens. The rest of the API
+ * sees only request.auth.userId and is independent of Cognito.
  */
-export function createSupabaseAuthenticator(config: {
-  issuer: string;
-  jwksUrl: string;
-  audience: string;
+export function createCognitoAuthenticator(config: {
+  userPoolId: string;
+  appClientId: string;
 }): RequestHandler {
-  const jwks = createRemoteJWKSet(new URL(config.jwksUrl));
+  const verifier = CognitoJwtVerifier.create({
+    userPoolId: config.userPoolId,
+    tokenUse: "access",
+    clientId: config.appClientId,
+  });
   return async (request, _response, next) => {
     try {
-      const token = request.header("authorization")?.replace(/^Bearer\s+/i, "");
+      const token = bearerToken(request.header("authorization"));
       if (!token) throw new AppError(401, "UNAUTHENTICATED", "A bearer token is required");
-      const { payload } = await jwtVerify(token, jwks, { issuer: config.issuer, audience: config.audience });
-      if (typeof payload.sub !== "string") throw new AppError(401, "UNAUTHENTICATED", "Token has no user subject");
-      request.auth = { userId: payload.sub, sessionId: typeof payload.session_id === "string" ? payload.session_id : undefined };
+      const payload = await verifier.verify(token);
+      if (typeof payload.sub !== "string" || payload.sub.length === 0) {
+        throw new AppError(401, "UNAUTHENTICATED", "Token has an invalid user subject");
+      }
+      request.auth = { userId: payload.sub };
       next();
     } catch (error) {
       next(error instanceof AppError ? error : new AppError(401, "UNAUTHENTICATED", "Invalid or expired access token"));
     }
   };
+}
+
+/** Test-only adapter: production code must use verified Cognito bearer tokens. */
+export function createTestAuthenticator(auth: AuthContext): RequestHandler {
+  return (request, _response, next) => {
+    request.auth = auth;
+    next();
+  };
+}
+
+function bearerToken(authorization: string | undefined): string | undefined {
+  const match = /^Bearer\s+(.+)$/i.exec(authorization ?? "");
+  return match?.[1].trim() || undefined;
 }

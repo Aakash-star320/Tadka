@@ -14,5 +14,5 @@
     "drizzle-orm": "^0.38.0",
     "pg": "^8.13.0"
   },
-  "devDependencies": { "drizzle-kit": "^0.30.0" }
+  "devDependencies": { "@types/pg": "^8.11.10", "dotenv": "^16.4.7", "drizzle-kit": "^0.30.0" }
 }

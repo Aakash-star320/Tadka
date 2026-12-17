@@ -88,3 +88,18 @@ export const recipeDetailSchema = recipeVersionSchema;
 export type RecipeDetail = z.infer<typeof recipeDetailSchema>;
 export type ContributorDetail = z.infer<typeof contributorSchema>;
 export type CollectionDetail = z.infer<typeof collectionSchema>;
+
+export const createUploadIntentSchema = z.object({
+  filename: z.string().trim().min(1).max(255),
+  contentType: z.string().regex(/^video\//, "A video content type is required"),
+  byteSize: z.number().int().positive().max(2_000_000_000),
+});
+export type CreateUploadIntentInput = z.infer<typeof createUploadIntentSchema>;
+
+export const uploadIntentResponseSchema = z.object({
+  assetId: idSchema,
+  uploadUrl: z.string().url(),
+  requiredHeaders: z.record(z.string()),
+  expiresAt: z.string().datetime(),
+});
+export type UploadIntentResponse = z.infer<typeof uploadIntentResponseSchema>;

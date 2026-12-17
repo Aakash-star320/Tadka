@@ -1,0 +1,34 @@
+import express from "express";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { readCognitoAuthConfig } from "../src/config/cognito-auth.js";
+import { createTestAuthenticator } from "../src/middleware/authenticate.js";
+
+const auth = { userId: "a1111111-1111-4111-8111-111111111111", sessionId: "session-1" };
+
+describe("authentication foundation", () => {
+  it("adds the isolated auth context through the test adapter", async () => {
+    const app = express();
+    app.get("/protected", createTestAuthenticator(auth), (req, res) => res.json(req.auth));
+    const response = await request(app).get("/protected");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(auth);
+  });
+
+  it("reads valid Cognito configuration", () => {
+    expect(readCognitoAuthConfig({
+      COGNITO_REGION: "ap-south-1",
+      COGNITO_USER_POOL_ID: "ap-south-1_example",
+      COGNITO_APP_CLIENT_ID: "example-client-id",
+    })).toEqual({
+      region: "ap-south-1",
+      userPoolId: "ap-south-1_example",
+      appClientId: "example-client-id",
+    });
+  });
+
+  it("rejects incomplete Cognito configuration", () => {
+    expect(() => readCognitoAuthConfig({ COGNITO_REGION: "ap-south-1" }))
+      .toThrow("Invalid Cognito authentication configuration");
+  });
+});

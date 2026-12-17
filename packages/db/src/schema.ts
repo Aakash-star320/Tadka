@@ -26,7 +26,8 @@ export const certainty = pgEnum("certainty", ["confirmed", "probable", "uncertai
 
 /** Mirrors the selected auth provider's immutable subject ID. */
 export const users = pgTable("users", {
-  id: uuid("id").primaryKey(),
+  /** Immutable opaque subject issued by the configured identity provider. */
+  id: varchar("id", { length: 255 }).primaryKey(),
   email: varchar("email", { length: 320 }),
   createdAt,
   updatedAt,
@@ -34,7 +35,7 @@ export const users = pgTable("users", {
 
 export const contributors = pgTable("contributors", {
   id: id("id"),
-  ownerUserId: uuid("owner_user_id").notNull().references(() => users.id),
+  ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
   displayName: varchar("display_name", { length: 160 }).notNull(),
   relationshipLabel: varchar("relationship_label", { length: 120 }),
   description: text("description"),
@@ -46,7 +47,7 @@ export const contributors = pgTable("contributors", {
 
 export const dishFamilies = pgTable("dish_families", {
   id: id("id"),
-  ownerUserId: uuid("owner_user_id").notNull().references(() => users.id),
+  ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
   canonicalName: varchar("canonical_name", { length: 200 }).notNull(),
   createdAt,
   updatedAt,
@@ -54,7 +55,7 @@ export const dishFamilies = pgTable("dish_families", {
 
 export const mediaAssets = pgTable("media_assets", {
   id: id("id"),
-  ownerUserId: uuid("owner_user_id").notNull().references(() => users.id),
+  ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
   kind: mediaKind("kind").notNull(),
   /** Server-only S3 object key: never expose this column to HTTP clients. */
   storageKey: varchar("storage_key", { length: 1_024 }).notNull().unique(),
@@ -67,7 +68,7 @@ export const mediaAssets = pgTable("media_assets", {
 
 export const recipeVersions = pgTable("recipe_versions", {
   id: id("id"),
-  ownerUserId: uuid("owner_user_id").notNull().references(() => users.id),
+  ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
   dishFamilyId: uuid("dish_family_id").references(() => dishFamilies.id),
   contributorId: uuid("contributor_id").references(() => contributors.id),
   title: varchar("title", { length: 200 }).notNull(),
@@ -86,7 +87,7 @@ export const recipeVersions = pgTable("recipe_versions", {
 
 export const collections = pgTable("collections", {
   id: id("id"),
-  ownerUserId: uuid("owner_user_id").notNull().references(() => users.id),
+  ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
   name: varchar("name", { length: 160 }).notNull(),
   description: text("description"),
   coverImageAssetId: uuid("cover_image_asset_id").references(() => mediaAssets.id),
@@ -166,7 +167,7 @@ export const evidenceItems = pgTable("evidence_items", {
 
 export const processingJobs = pgTable("processing_jobs", {
   id: id("id"),
-  ownerUserId: uuid("owner_user_id").notNull().references(() => users.id),
+  ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
   sourceVideoAssetId: uuid("source_video_asset_id").notNull().references(() => mediaAssets.id),
   status: processingStatus("status").default("uploaded").notNull(),
   progressPercent: integer("progress_percent").default(0).notNull(),
@@ -179,7 +180,7 @@ export const processingJobs = pgTable("processing_jobs", {
 
 export const generatedClips = pgTable("generated_clips", {
   id: id("id"),
-  ownerUserId: uuid("owner_user_id").notNull().references(() => users.id),
+  ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
   sourceVideoAssetId: uuid("source_video_asset_id").notNull().references(() => mediaAssets.id),
   clipAssetId: uuid("clip_asset_id").notNull().references(() => mediaAssets.id),
   startSeconds: real("start_seconds").notNull(),

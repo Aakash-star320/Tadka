@@ -1,0 +1,8 @@
+:root { color: #292329; background: #fffdf8; font-family: Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 920px; margin: 0 auto; padding: 3rem 1.5rem; }
+h1 { color: #251329; }
+a { color: #47233f; font-weight: 700; }
+.card { background: #faf5ec; border-left: 4px solid #f4a940; border-radius: 6px; padding: 1.25rem; margin-top: 1rem; }
+.muted { color: #655c65; }

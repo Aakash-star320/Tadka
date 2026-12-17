@@ -20,6 +20,6 @@ Copy `.env.example` to `.env` locally. Do not commit secrets.
 
 ## Authentication configuration
 
-Set `AUTH_ISSUER`, `AUTH_JWKS_URL`, and `AUTH_AUDIENCE=authenticated` for the chosen Supabase project. Configure an asymmetric signing key. The Express adapter validates bearer tokens against the JWKS; it does not accept a shared JWT secret.
+Set `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, and `COGNITO_APP_CLIENT_ID` for the Cognito user pool. The Express adapter validates Cognito access tokens and does not accept a shared JWT secret.
 
-For isolated HTTP tests, inject an authentication middleware that sets `request.auth`. Production routes use `createSupabaseAuthenticator`.
+For isolated HTTP tests, inject an authentication middleware that sets `request.auth`. Production routes use `createCognitoAuthenticator`.

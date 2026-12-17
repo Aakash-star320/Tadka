@@ -327,6 +327,30 @@
 .evidence small {
   color: #805d66;
 }
+.reviewColumns {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.5fr);
+  gap: 19px;
+}
+.ingredients li.reviewIngredient {
+  display: grid;
+  gap: 5px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eddcd1;
+}
+.reviewIngredient p { margin: 4px 0; }
+.reviewIngredient small { color: #805d66; line-height: 1.4; }
+.instructions article.reviewStep { grid-template-columns: 28px 1fr; }
+.reviewStep p { font-size: .9rem; line-height: 1.45; }
+.editFields, .editFields label { display: grid; gap: 5px; }
+.editFields { gap: 10px; }
+.editFields input, .editFields textarea, .title h1 input {
+  width: 100%; padding: 8px; border: 1px solid #d8b7a8;
+  border-radius: 8px; background: #fff; color: #491128; font: inherit;
+}
+.editFields textarea { min-height: 85px; resize: vertical; }
+.suggestion { border-radius: 9px; background: #f9e9d7; padding: 10px; font-size: .85rem; }
+.addItem { margin-top: 14px; border: 1px solid #d8b7a8; border-radius: 9px; background: #fff9f2; color: #60152f; padding: 8px 12px; font-weight: 700; }
 @media (max-width: 980px) {
   .columns {
     grid-template-columns: 1fr 1fr;
@@ -342,6 +366,7 @@
   }
 }
 @media (max-width: 640px) {
+  .reviewColumns { grid-template-columns: 1fr; }
   .title {
     align-items: flex-start;
     flex-wrap: wrap;

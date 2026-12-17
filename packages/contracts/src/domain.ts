@@ -38,6 +38,17 @@ export const evidenceReferenceSchema = z.object({
 });
 export type EvidenceReference = z.infer<typeof evidenceReferenceSchema>;
 
+/** A model observation associated with this recipe's video. */
+export const visualObservationSchema = z.object({
+  id: idSchema,
+  videoAssetId: idSchema,
+  description: z.string().min(1),
+  startSeconds: z.number().nonnegative().optional(),
+  endSeconds: z.number().nonnegative().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+});
+export type VisualObservation = z.infer<typeof visualObservationSchema>;
+
 /**
  * Text is canonical for household quantities. Numeric values are deliberately
  * absent: a conversion, if ever added, must be a separately attributed AI suggestion.
@@ -149,6 +160,9 @@ export const recipeVersionSchema = z.object({
   originalVideoAssetId: idSchema.optional(),
   ingredients: z.array(ingredientSchema),
   instructions: z.array(instructionSchema),
+  /** Evidence and observations belonging to this recipe, without media keys. */
+  evidence: z.array(evidenceReferenceSchema).optional(),
+  visualObservations: z.array(visualObservationSchema).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

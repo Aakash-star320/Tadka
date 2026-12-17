@@ -16,12 +16,14 @@ import {
   collections,
   contributors,
   dishFamilies,
+  evidenceItems,
   ingredients,
   ingredientEvidenceLinks,
   instructionEvidenceLinks,
   instructionObservationLinks,
   instructions,
   recipeVersions,
+  visualObservations,
 } from "@tadka/db";
 import {
   and,
@@ -352,6 +354,9 @@ export class DrizzleRecipeRepository implements RecipeRepository {
     const ingredientLinks = ingredientIds.length ? await db.select().from(ingredientEvidenceLinks).where(inArray(ingredientEvidenceLinks.ingredientId, ingredientIds)) : [];
     const instructionLinks = instructionIds.length ? await db.select().from(instructionEvidenceLinks).where(inArray(instructionEvidenceLinks.instructionId, instructionIds)) : [];
     const observationLinks = instructionIds.length ? await db.select().from(instructionObservationLinks).where(inArray(instructionObservationLinks.instructionId, instructionIds)) : [];
+    const evidenceRows = await db.select().from(evidenceItems).where(inArray(evidenceItems.recipeVersionId, ids));
+    const observationIds = [...new Set(observationLinks.map((link) => link.observationId))];
+    const observationRows = observationIds.length ? await db.select().from(visualObservations).where(inArray(visualObservations.id, observationIds)) : [];
 
     return rows.map((row) => ({
       id: row.id,
@@ -366,9 +371,9 @@ export class DrizzleRecipeRepository implements RecipeRepository {
       originalVideoAssetId: row.originalVideoAssetId ?? undefined,
       ingredients: ingredientRows
         .filter((i) => i.recipeVersionId === row.id)
-        .map((row) => {
-          const item = toIngredient(row);
-          const links = ingredientLinks.filter((link) => link.ingredientId === row.id);
+        .map((ingredient) => {
+          const item = toIngredient(ingredient);
+          const links = ingredientLinks.filter((link) => link.ingredientId === ingredient.id && evidenceRows.some((evidence) => evidence.id === link.evidenceId && evidence.recipeVersionId === row.id));
           item.evidenceIds = links.filter((link) => link.role === "ingredient").map((link) => link.evidenceId);
           if (item.quantity) item.quantity.evidenceIds = links.filter((link) => link.role === "quantity").map((link) => link.evidenceId);
           if (item.aiQuantitySuggestion) item.aiQuantitySuggestion.evidenceIds = links.filter((link) => link.role === "suggestion").map((link) => link.evidenceId);
@@ -376,10 +381,28 @@ export class DrizzleRecipeRepository implements RecipeRepository {
         }),
       instructions: instructionRows
         .filter((i) => i.recipeVersionId === row.id)
-        .map((row) => ({ ...toInstruction(row),
-          evidenceIds: instructionLinks.filter((link) => link.instructionId === row.id).map((link) => link.evidenceId),
-          visualObservationIds: observationLinks.filter((link) => link.instructionId === row.id).map((link) => link.observationId),
+        .map((step) => ({ ...toInstruction(step),
+          evidenceIds: instructionLinks.filter((link) => link.instructionId === step.id && evidenceRows.some((item) => item.id === link.evidenceId && item.recipeVersionId === row.id)).map((link) => link.evidenceId),
+          visualObservationIds: observationLinks.filter((link) => link.instructionId === step.id && observationRows.some((item) => item.id === link.observationId && item.videoAssetId === row.originalVideoAssetId)).map((link) => link.observationId),
         })),
+      evidence: evidenceRows.filter((item) => item.recipeVersionId === row.id).map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        certainty: item.certainty,
+        excerpt: item.excerpt ?? undefined,
+        videoAssetId: item.videoAssetId && item.videoAssetId === row.originalVideoAssetId ? item.videoAssetId : undefined,
+        timestamp: item.startSeconds !== null && item.endSeconds !== null && item.startSeconds >= 0 && item.endSeconds > item.startSeconds
+          ? { startSeconds: item.startSeconds, endSeconds: item.endSeconds, certainty: "uncertain" as const }
+          : undefined,
+      })),
+      visualObservations: observationRows.filter((item) => item.videoAssetId === row.originalVideoAssetId && observationLinks.some((link) => link.observationId === item.id && instructionRows.some((step) => step.recipeVersionId === row.id && step.id === link.instructionId))).map((item) => ({
+        id: item.id,
+        videoAssetId: item.videoAssetId,
+        description: item.description,
+        startSeconds: item.startSeconds !== null && item.startSeconds >= 0 ? item.startSeconds : undefined,
+        endSeconds: item.endSeconds !== null && item.endSeconds >= 0 ? item.endSeconds : undefined,
+        confidence: item.confidence !== null && item.confidence >= 0 && item.confidence <= 1 ? item.confidence : undefined,
+      })),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     }));

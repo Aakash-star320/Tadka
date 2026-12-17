@@ -88,7 +88,7 @@ paths:
       responses: { '200': { $ref: '#/components/responses/RecipeList' }, '422': { $ref: '#/components/responses/ValidationError' } }
   /recipes/{recipeId}:
     parameters: [ { name: recipeId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } } ]
-    get: { summary: Get one recipe version and its evidence-safe details, responses: { '200': { $ref: '#/components/responses/RecipeSuccess' }, '404': { $ref: '#/components/responses/NotFound' } } }
+    get: { summary: Get one recipe version with its evidence and linked visual observations, responses: { '200': { $ref: '#/components/responses/RecipeSuccess' }, '404': { $ref: '#/components/responses/NotFound' } } }
     put:
       summary: Update editable content without deleting omitted media or provenance
       description: Send existing ingredient and instruction IDs when editing their text. Existing items cannot currently be removed. Evidence links must belong to this recipe and visual observations must belong to its original video. Links are additive and remain when omitted.

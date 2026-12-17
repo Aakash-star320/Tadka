@@ -43,7 +43,7 @@ def words_from_transcript(document):
     return words
 
 
-def generate(document, client, model_id="amazon.nova-pro-v1:0"):
+def generate(document, client, model_id="amazon.nova-pro-v1:0", system_prompt=PROMPT):
     words = words_from_transcript(document)
     excerpts = []
     for offset in range(0, len(words), 12):
@@ -52,7 +52,7 @@ def generate(document, client, model_id="amazon.nova-pro-v1:0"):
     model_input = [{key: excerpt[key] for key in ("id", "start", "end", "text")} for excerpt in excerpts]
     response = client.converse(
         modelId=model_id,
-        system=[{"text": PROMPT}],
+        system=[{"text": system_prompt}],
         messages=[{"role": "user", "content": [{"text": json.dumps(model_input, ensure_ascii=False)}]}],
         inferenceConfig={"maxTokens": 5000, "temperature": 0.1},
     )

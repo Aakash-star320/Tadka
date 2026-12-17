@@ -8,7 +8,7 @@
 - Never merge or overwrite contributor-specific recipe versions.
 - Do not claim unsupported durations or timestamps.
 - Original videos are private. Use short-lived signed playback URLs and never expose storage keys.
-- External visual AI receives only face-blurred sampled frames. Blurring does not guarantee anonymity.
+- For Pegasus quantity analysis, external visual AI may receive silent video clips of at most six seconds without face blurring, as explicitly requested by the user. Do not send original videos. Other external visual analysis receives only face-blurred sampled frames. Blurring does not guarantee anonymity.
 
 ## Repository ownership
 

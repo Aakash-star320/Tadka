@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { Icon } from "../../../../components/icon";
 import styles from "./page.module.css";
+import { RealRecipeReview } from "./real-recipe-review";
 const ingredients = [
   ["Carrots (gajar)", "one large bowl", "confirmed"],
   ["Full cream milk", "as needed", "probable"],
@@ -41,7 +42,8 @@ export default function CandidateRecipePage() {
   const [sampleTitle, setSampleTitle] = useState("Gajar ka Halwa");
   const [sampleIngredients, setSampleIngredients] = useState(ingredients);
   const [sampleSteps, setSampleSteps] = useState(steps);
-  if (recipeId !== "sample-gajar-halwa") return <section className={styles.page}><a href="/preserve" className={styles.back}>← Back to processing</a><h1>Candidate ready</h1><p>The candidate is ready, but the recipe review service is not available yet. Please return when it is connected.</p><p>No recipe has been approved.</p></section>;
+  if (!recipeId) return <section className={styles.page}><p>Loading recipe…</p></section>;
+  if (recipeId !== "sample-gajar-halwa") return <RealRecipeReview recipeId={recipeId} />;
   return (
     <section className={styles.page}>
       <a href="/cookbook" className={styles.back}>

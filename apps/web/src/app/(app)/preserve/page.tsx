@@ -332,8 +332,8 @@ export default function PreserveRecipePage() {
             <div>
               <b>Your original video stays private</b>
               <p>
-                Only face-blurred sampled frames may be analyzed. Blurring
-                reduces exposure but does not guarantee anonymity.
+                Short, silent video clips may be analyzed to identify quantities.
+                These clips may show people and surroundings.
               </p>
             </div>
           </section>

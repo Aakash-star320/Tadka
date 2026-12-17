@@ -125,6 +125,92 @@ class JobStore:
                     WHERE id = %s AND owner_user_id = %s AND status = 'generating_candidate'
                 """, (recipe_id, job[0], job[1]))
 
+    def complete_candidate(self, job, candidate, analyses):
+        """Save a contributor-specific candidate and its source evidence atomically."""
+        from psycopg.types.json import Jsonb
+        by_index = {int(entry["id"]): entry for entry in analyses if str(entry["id"]).isdigit()}
+        with self.db.transaction():
+            with self.db.cursor() as cursor:
+                cursor.execute("""
+                    SELECT j.id FROM processing_jobs j
+                    JOIN media_assets a ON a.id = j.source_video_asset_id AND a.owner_user_id = j.owner_user_id
+                    JOIN contributors c ON c.id = j.contributor_id AND c.owner_user_id = j.owner_user_id
+                    WHERE j.id = %s AND j.owner_user_id = %s AND j.source_video_asset_id = %s
+                        AND j.contributor_id = %s AND j.status = 'generating_candidate'
+                    FOR UPDATE OF j
+                """, (job[0], job[1], job[2], job[3]))
+                if cursor.fetchone() is None:
+                    raise ValueError("Job state changed")
+                cursor.execute("""
+                    INSERT INTO recipe_versions (owner_user_id, contributor_id, title, lifecycle, original_video_asset_id)
+                    VALUES (%s, %s, %s, 'candidate', %s) RETURNING id
+                """, (job[1], job[3], candidate["title"], job[2]))
+                recipe_id = cursor.fetchone()[0]
+                evidence_by_id = {}
+                for item in candidate["ingredients"] + candidate["steps"]:
+                    for excerpt in item["source_excerpts"]:
+                        if excerpt["id"] in evidence_by_id:
+                            continue
+                        cursor.execute("""
+                            INSERT INTO transcript_segments (video_asset_id, start_seconds, end_seconds, text)
+                            VALUES (%s, %s, %s, %s)
+                        """, (job[2], float(excerpt["start"]), float(excerpt["end"]), excerpt["text"]))
+                        cursor.execute("""
+                            INSERT INTO evidence_items (recipe_version_id, kind, certainty, excerpt, video_asset_id, start_seconds, end_seconds)
+                            VALUES (%s, 'contributor_speech', 'probable', %s, %s, %s, %s) RETURNING id
+                        """, (recipe_id, excerpt["text"], job[2], float(excerpt["start"]), float(excerpt["end"])))
+                        evidence_by_id[excerpt["id"]] = cursor.fetchone()[0]
+                for index, ingredient in enumerate(candidate["ingredients"]):
+                    spoken = ingredient["spoken_quantity"]
+                    entry = by_index.get(index, {})
+                    raw = entry.get("visual_result") or {}
+                    visual = raw.get("result") or {}
+                    source = visual.get("source")
+                    suggestion = visual.get("written_text") if source == "screen_text" else visual.get("amount_poured") if source == "visual_observation" else None
+                    if not isinstance(suggestion, str) or not suggestion.strip() or len(suggestion) > 300:
+                        suggestion = None
+                    explanation = visual.get("explanation")
+                    if suggestion and (not isinstance(explanation, str) or not explanation.strip() or len(explanation) > 1000):
+                        suggestion = None
+                    certainty = "probable" if visual.get("confidence") == "high" else "uncertain"
+                    suggestion_json = Jsonb({"displayText": suggestion, "rationale": explanation, "certainty": certainty, "evidenceIds": []}) if suggestion else None
+                    cursor.execute("""
+                        INSERT INTO ingredients (recipe_version_id, position, name, preparation_note, quantity_display_text,
+                            quantity_original_spoken_text, quantity_source, quantity_certainty, ai_quantity_suggestion)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+                    """, (recipe_id, index + 1, ingredient["name"], ingredient.get("preparation_note"), spoken, spoken,
+                          "contributor_speech" if spoken else None, "probable" if spoken else None, suggestion_json))
+                    ingredient_id = cursor.fetchone()[0]
+                    for excerpt in ingredient["source_excerpts"]:
+                        evidence_id = evidence_by_id[excerpt["id"]]
+                        cursor.execute("INSERT INTO ingredient_evidence_links (ingredient_id,evidence_id,role) VALUES (%s,%s,'ingredient') ON CONFLICT DO NOTHING", (ingredient_id, evidence_id))
+                        if spoken:
+                            cursor.execute("INSERT INTO ingredient_evidence_links (ingredient_id,evidence_id,role) VALUES (%s,%s,'quantity') ON CONFLICT DO NOTHING", (ingredient_id, evidence_id))
+                    if suggestion:
+                        description = f"{source}: {suggestion}. {explanation}"[:2000]
+                        cursor.execute("""
+                            INSERT INTO visual_observations (video_asset_id, description)
+                            VALUES (%s, %s)
+                        """, (job[2], description))
+                        cursor.execute("""
+                            INSERT INTO evidence_items (recipe_version_id, kind, certainty, excerpt, video_asset_id)
+                            VALUES (%s, %s, %s, %s, %s) RETURNING id
+                        """, (recipe_id, "visual_observation" if source == "screen_text" else "ai_inference", certainty, description, job[2]))
+                        visual_evidence = cursor.fetchone()[0]
+                        cursor.execute("INSERT INTO ingredient_evidence_links (ingredient_id,evidence_id,role) VALUES (%s,%s,'suggestion')", (ingredient_id, visual_evidence))
+                for index, step in enumerate(candidate["steps"]):
+                    cursor.execute("INSERT INTO instructions (recipe_version_id, position, text) VALUES (%s,%s,%s) RETURNING id", (recipe_id, index + 1, step["text"]))
+                    instruction_id = cursor.fetchone()[0]
+                    for excerpt in step["source_excerpts"]:
+                        cursor.execute("INSERT INTO instruction_evidence_links (instruction_id,evidence_id) VALUES (%s,%s) ON CONFLICT DO NOTHING", (instruction_id, evidence_by_id[excerpt["id"]]))
+                cursor.execute("""
+                    UPDATE processing_jobs SET status = 'candidate_ready', progress_percent = 100,
+                        recipe_candidate_id = %s, updated_at = now()
+                    WHERE id = %s AND owner_user_id = %s AND status = 'generating_candidate'
+                """, (recipe_id, job[0], job[1]))
+                if cursor.rowcount != 1:
+                    raise ValueError("Job state changed")
+
     def fail(self, job):
         with self.db.transaction():
             with self.db.cursor() as cursor:
@@ -169,22 +255,64 @@ def process_one(store: JobStore, storage: Storage, media: MediaProcessor,
         return True
 
 
+def process_real(store, storage, media, transcriber, extractor, analyzer) -> bool:
+    """Run a real job; unavailable visual inference never fabricates a quantity."""
+    from quantity_requests import build_quantity_requests
+    from quantity_orchestrator import analyze_quantities
+    from pipeline_providers import validate_candidate
+    job = store.claim()
+    if job is None:
+        return False
+    try:
+        key = store.source(job)
+        with tempfile.TemporaryDirectory(prefix="tadka-worker-") as directory:
+            video, audio = Path(directory) / "source", Path(directory) / "audio.wav"
+            storage.download(key, video)
+            media.extract_audio(video, audio)
+            store.progress(job, "preprocessing", "transcribing", 30)
+            transcript = transcriber.transcribe(audio)
+            store.progress(job, "transcribing", "analyzing", 55)
+            candidate = validate_candidate(extractor.extract(transcript))
+            requests = build_quantity_requests(candidate)
+            analyses = analyze_quantities(video, requests, analyzer)
+            store.progress(job, "analyzing", "generating_candidate", 80)
+            store.complete_candidate(job, candidate, analyses)
+        return True
+    except Exception:
+        store.fail(job)
+        return True
+
+
 def main():
     # Dependencies are imported here so mock unit tests don't need AWS or PostgreSQL.
     import boto3
     import psycopg
 
-    if os.environ.get("TADKA_WORKER_MODE") != "development":
-        raise RuntimeError("Only explicitly enabled development mode is available")
+    mode = os.environ.get("TADKA_WORKER_MODE")
+    if mode not in ("development", "processing"):
+        raise RuntimeError("Set TADKA_WORKER_MODE to development or processing")
     url = os.environ["DATABASE_URL"]
     bucket = os.environ["S3_MEDIA_BUCKET"]
     region = os.environ.get("AWS_REGION", "ap-southeast-2")
     ca = Path(__file__).resolve().parents[2] / "packages/db/certs/ap-southeast-2-bundle.pem"
     with psycopg.connect(url, sslmode="verify-full", sslrootcert=str(ca), autocommit=True) as connection:
         store = JobStore(connection)
-        storage = S3Storage(boto3.client("s3", region_name=region), bucket)
+        s3 = boto3.client("s3", region_name=region)
+        storage = S3Storage(s3, bucket)
+        if mode == "processing":
+            from functools import partial
+            from botocore.config import Config
+            from pegasus_quantity import analyze_quantity
+            from pipeline_providers import AmazonTranscriber, NovaRecipeExtractor
+            transcriber = AmazonTranscriber(s3, boto3.client("transcribe", region_name=region), bucket)
+            runtime = boto3.client("bedrock-runtime", region_name=region, config=Config(read_timeout=300, retries={"max_attempts": 0}))
+            extractor = NovaRecipeExtractor(runtime, os.environ.get("NOVA_MODEL_ID", "global.amazon.nova-2-lite-v1:0"))
+            pegasus_region = os.environ.get("PEGASUS_AWS_REGION", "us-west-2")
+            pegasus = boto3.client("bedrock-runtime", region_name=pegasus_region, config=Config(read_timeout=300, retries={"max_attempts": 0}))
+            analyzer = partial(analyze_quantity, client=pegasus, model_id=os.environ.get("PEGASUS_MODEL_ID", "global.twelvelabs.pegasus-1-5-v1:0"))
         while True:
-            if not process_one(store, storage, FFmpegProcessor(), DevelopmentTranscriber(), NoVisualAnalysis()):
+            handled = process_real(store, storage, FFmpegProcessor(), transcriber, extractor, analyzer) if mode == "processing" else process_one(store, storage, FFmpegProcessor(), DevelopmentTranscriber(), NoVisualAnalysis())
+            if not handled:
                 time.sleep(5)
 
 

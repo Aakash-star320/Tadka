@@ -1,5 +1,7 @@
 import {
   evidenceItems,
+  ingredientEvidenceLinks,
+  instructionObservationLinks,
   instructions,
   mediaAssets,
   recipeVersions,
@@ -336,9 +338,15 @@ describe("recipes", () => {
     expect(saved.status).toBe(200);
     expect(saved.body.data.ingredients[0]).toMatchObject({ evidenceIds: [evidence!.id], quantity: { evidenceIds: [evidence!.id] }, aiQuantitySuggestion: { evidenceIds: [evidence!.id] } });
     expect(saved.body.data.instructions[0]).toMatchObject({ evidenceIds: [evidence!.id], visualObservationIds: [observation!.id] });
+    expect(saved.body.data.evidence).toEqual([expect.objectContaining({ id: evidence!.id, kind: "contributor_speech", excerpt: "thoda sa" })]);
+    expect(saved.body.data.visualObservations).toEqual([expect.objectContaining({ id: observation!.id, description: "a pinch", videoAssetId: video })]);
+    expect(JSON.stringify(saved.body.data)).not.toContain("storageKey");
+    expect((await ctx.bob.get(url)).status).toBe(404);
     const edited = await ctx.alice.put(url).send({ ingredients: [{ id: first.id, position: 1, name: "turmeric" }, { id: second.id, position: 2, name: second.name }] });
     expect(edited.status).toBe(200);
     expect(edited.body.data.ingredients[0]).toMatchObject({ evidenceIds: [evidence!.id], quantity: { evidenceIds: [evidence!.id] }, aiQuantitySuggestion: { evidenceIds: [evidence!.id] } });
+    expect(edited.body.data.evidence[0].id).toBe(evidence!.id);
+    expect(edited.body.data.visualObservations[0].id).toBe(observation!.id);
     const changedSuggestion = await ctx.alice.put(url).send({ ingredients: [
       { id: first.id, position: 1, name: "turmeric", aiQuantitySuggestion: { displayText: "one cup", rationale: "changed", certainty: "probable" } },
       { id: second.id, position: 2, name: second.name },
@@ -347,6 +355,30 @@ describe("recipes", () => {
     const rejected = await ctx.alice.put(url).send({ title: "Must roll back", instructions: [{ id: step.id, position: 1, text: step.text, evidenceIds: [foreign!.id] }, { id: next.id, position: 2, text: next.text }] });
     expect(rejected.status).toBe(404);
     expect((await ctx.alice.get(url)).body.data.title).toBe("Dal");
+  });
+
+  it("never exposes an observation linked to another owner's video", async () => {
+    const ownedVideo = await asset(ALICE, "original_video");
+    const foreignVideo = await asset(BOB, "original_video");
+    const recipe = await createRecipe({ originalVideoAssetId: ownedVideo });
+    const [foreignObservation] = await ctx.db.insert(visualObservations).values({ videoAssetId: foreignVideo, description: "private observation" }).returning();
+    await ctx.db.insert(instructionObservationLinks).values({ instructionId: recipe.instructions[0].id, observationId: foreignObservation!.id });
+    const response = await ctx.alice.get(`/api/recipes/${recipe.id}`);
+    expect(response.status).toBe(200);
+    expect(response.body.data.visualObservations).toEqual([]);
+    expect(response.body.data.instructions[0].visualObservationIds).toEqual([]);
+    expect(JSON.stringify(response.body)).not.toContain("private observation");
+  });
+
+  it("never exposes another recipe's evidence even if a bad link exists", async () => {
+    const recipe = await createRecipe();
+    const other = await ctx.bob.post("/api/recipes").send({ title: "Private recipe" });
+    const [privateEvidence] = await ctx.db.insert(evidenceItems).values({ recipeVersionId: other.body.data.id, kind: "contributor_speech", certainty: "confirmed", excerpt: "private speech" }).returning();
+    await ctx.db.insert(ingredientEvidenceLinks).values({ ingredientId: recipe.ingredients[0].id, evidenceId: privateEvidence!.id, role: "ingredient" });
+    const response = await ctx.alice.get(`/api/recipes/${recipe.id}`);
+    expect(response.status).toBe(200);
+    expect(response.body.data.ingredients[0].evidenceIds).toEqual([]);
+    expect(JSON.stringify(response.body)).not.toContain("private speech");
   });
 
   it("rejects invalid content", async () => {

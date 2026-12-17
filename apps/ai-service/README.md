@@ -1,11 +1,39 @@
 # Internal media worker
 
-The first worker is an explicitly enabled **development-only** database poller.
+## Standalone Pegasus quantity analysis
+
+`pegasus_quantity.py` is an experimental Bedrock adapter. It extracts a newly
+encoded clip of at most six seconds around the spoken phrase and strips audio.
+As requested, the clip is **not face blurred** and may identify people. The
+original file is not sent. Results separate speech, written labels, and visual
+estimates; model confidence is not independent verification.
+
+Once Pegasus access is available, run from the repository root:
+
+```powershell
+apps/ai-service/.venv/Scripts/python.exe apps/ai-service/pegasus_quantity.py 'C:\Users\ankit\Downloads\food_sample_video.mp4' --start 25.079 --end 25.76 --spoken 'थोड़ा सा नमक' --ingredient 'salt' --output uploads/pegasus-salt-result.json
+```
+
+This invokes a third-party AWS Marketplace model and may incur charges. AWS
+credentials use the standard chain. `--region` and `--model-id` override the
+default US West region and global inference profile. The output must not exist
+already. FFmpeg and ffprobe are required; temporary clips are removed after the
+request. The adapter and `quantity_orchestrator.py` are kept out of the safe
+`development` worker mode, but are wired into the explicitly enabled
+`processing` mode. That mode validates the Nova candidate, resolves eligible
+ambiguous quantities, and persists the candidate plus evidence atomically.
+Direct Twelve Labs API support is not implemented yet; the provider boundary
+is ready for that fallback if Bedrock access stays blocked.
+
+The worker is an explicitly enabled database poller with a safe
+**development** mode and a real **processing** mode.
 It claims queued jobs atomically with PostgreSQL `FOR UPDATE SKIP LOCKED`, checks
 that the original asset and contributor belong to the job owner, downloads the
 original through server-side S3 permissions, and extracts local audio with FFmpeg.
-It then saves an empty, clearly marked candidate. It does **not** transcribe the
-audio, analyze images, generate a recipe, or claim that inference happened.
+Development mode saves an empty, clearly marked candidate. Processing mode uses
+the configured Transcribe, Nova, and Pegasus adapters and persists only
+validated, source-linked candidate data. A failed visual quantity analysis is
+nonfatal and leaves the original spoken quantity unchanged.
 
 Install dependencies in an isolated Python environment using `pip install -r
 requirements.txt`, install FFmpeg on the worker machine, and run `python
@@ -22,12 +50,11 @@ especially profiles and occluded faces. It is **not wired to an external model**
 Before enabling visual analysis, implement a fail-closed frame sampling path,
 confirm its privacy policy and test its recall on representative videos.
 
-`Transcriber` and `VisualAnalyzer` are adapter interfaces; nonempty transcript
-results are currently rejected until shared-contract validation and proper
-evidence persistence are implemented. A visual adapter failure is nonfatal and
-leaves quantities undetermined. Model access, AWS Transcribe staging and cleanup,
-and Bedrock region/permissions remain to be configured explicitly. Do not use
-the development worker in production.
+`Transcriber`, recipe extraction, and quantity analysis are adapter boundaries.
+A visual adapter failure is nonfatal and leaves quantities undetermined. Model
+access, AWS Transcribe staging, Bedrock region/permissions, and a production
+worker lease/heartbeat remain to be configured explicitly. Do not use the
+development worker in production.
 
 An interrupted worker leaves an in-flight job in its last state. There is no
 claim lease or heartbeat in the existing schema: do not automatically requeue

@@ -9,7 +9,11 @@ export type Database = NodePgDatabase<typeof schema>;
 
 export function createDatabase(databaseUrl: string) {
   const ca = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../certs/ap-southeast-2-bundle.pem"), "utf8");
-  const pool = new Pool({ connectionString: databaseUrl, ssl: { ca, rejectUnauthorized: true } });
+  // pg-connection-string otherwise replaces the explicit CA when sslmode is
+  // present in the URL. Enforce the checked-in RDS CA and hostname validation.
+  const connection = new URL(databaseUrl);
+  for (const key of ["sslmode", "sslrootcert", "sslcert", "sslkey", "ssl"]) connection.searchParams.delete(key);
+  const pool = new Pool({ connectionString: connection.toString(), ssl: { ca, rejectUnauthorized: true } });
   return {
     db: drizzle(pool, { schema }),
     close: () => pool.end(),

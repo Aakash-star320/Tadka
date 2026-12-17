@@ -12,7 +12,7 @@ This document distinguishes decisions already made from working implementation c
 | ADR-006 | Archive recipes/contributors rather than cascade-delete historical family data. | Accepted | Protects attribution and original media history. |
 | ADR-007 | Use a database-backed job record and worker polling for the first vertical slice. | Accepted | Lowest operational complexity; SQS can be introduced only when needed. |
 | ADR-008 | Use Amazon Cognito User Pools and an `aws-jwt-verify` Express adapter exposing only `AuthContext`. | Accepted | Keeps authentication within AWS while preserving a provider-independent application boundary. |
-| ADR-009 | Send only face-blurred sampled frames, never originals, to an external visual AI API. | Accepted | Required privacy safeguard. |
+| ADR-009 | For Pegasus quantity analysis, allow silent clips of at most six seconds without face blurring. Other external visual analysis uses face-blurred sampled frames; never send complete original videos. | Accepted; supersedes the previous all-frame blurring rule for this use only | Explicit user decision to analyze motion and on-screen quantity text. Clips may contain identifiable people and surroundings. |
 | ADR-010 | Use a Gemini Flash-class model only after current capabilities, quota, terms, and structured-output support are verified. | Pending research | The specification explicitly forbids assuming a fixed model/version. |
 
 ## Decisions that block migrations or provider work

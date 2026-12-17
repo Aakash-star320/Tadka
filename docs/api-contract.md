@@ -42,6 +42,7 @@ Error codes are stable machine-readable identifiers. Production responses never 
 - Page query: `page` starts at 1; `pageSize` is 1–50.
 - Recipe search requires a trimmed 1–120 character `q`; it is case-insensitive, parameterized, owner-scoped, and searches recipe title, ingredient, contributor, and collection names.
 - `PUT /recipes/:recipeId` only replaces submitted editable fields. It does not delete source media/evidence by omission.
+- Recipe responses include owner-scoped `evidence` and `visualObservations` arrays. Observations are limited to those linked to a step and belonging to the recipe's original video. Storage keys are never included.
 - Include each existing ingredient or instruction's `id` when editing its name or text; IDs preserve the associated record. Lists must currently retain existing items, because safe deletion of linked information has not yet been implemented.
 - Ingredient, quantity, suggestion, and instruction evidence IDs must identify evidence belonging to that recipe. Visual observation IDs must belong to its original video. Links are additive: omitting links or sending an empty list does not remove existing associations. Evidence records must exist before they can be linked, so links cannot accompany creation of a new recipe.
 - An AI suggestion with evidence cannot yet be replaced; this prevents its evidence from being attributed to a different suggestion. Users can edit the displayed quantity independently.

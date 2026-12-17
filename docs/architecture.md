@@ -28,7 +28,7 @@ Express API ───────────────► PostgreSQL
 |---|---|---|
 | Web | UI state, accessible review/edit experience, API consumption | secrets, S3 keys, AI prompts, authorization decisions |
 | Express API | auth integration, HTTP validation, user scoping, orchestration, recipe application API | image processing or provider-specific business logic |
-| FastAPI | preprocessing, transcription, blurred-frame analysis, generated candidates, assistant adapters | public API, account/session ownership |
+| FastAPI | preprocessing, transcription, visual analysis, generated candidates, assistant adapters | public API, account/session ownership |
 | PostgreSQL | durable domain data, evidence metadata, jobs, relationships | original binary media |
 | S3 | private originals, derived assets, cached clips | public authorization policy |
 | Contracts package | DTOs, Zod validation schemas, repository contracts | provider-specific implementation |
@@ -38,11 +38,11 @@ Express API ───────────────► PostgreSQL
 1. The client asks Express for an authorized upload intent.
 2. The client uploads the original video to private S3; the browser never receives broad bucket credentials.
 3. Express creates a processing job referencing the video asset.
-4. FastAPI extracts audio and sampled frames. Faces in every frame intended for external visual analysis are detected and blurred first.
-5. Only blurred frames are sent to the external visual model. Original video remains private in S3.
+4. For ambiguous quantity analysis only, the processing service extracts a silent clip of at most six seconds around the spoken phrase. Per the user's explicit decision, this clip may contain unblurred faces and is sent to Pegasus with the relevant spoken sentence.
+5. Other visual analysis uses face-blurred sampled frames. Original videos remain private in S3 and are not sent to the visual model.
 6. Clips are produced on demand from the original only for an authenticated owner and returned through short-lived signed URLs.
 
-Face blurring reduces exposure but does not guarantee anonymity: audio, spoken names, surroundings, and reflections may identify people.
+The quantity-analysis clips can show identifiable people and surroundings. Removing audio does not make a clip anonymous. Where used, face blurring reduces exposure but does not guarantee anonymity.
 
 ## Domain model
 

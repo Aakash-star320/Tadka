@@ -9,6 +9,8 @@ import {
   users,
 } from "@tadka/db";
 import { eq } from "drizzle-orm";
+import { DrizzleJobRepository } from "../src/repositories/drizzle-job.repository.js";
+import type { Database } from "@tadka/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   ALICE,
@@ -77,6 +79,33 @@ const texts = (recipe: { instructions: { text: string }[] }) =>
   recipe.instructions.map((step) => step.text);
 
 describe("recipes", () => {
+  it("keeps reusable labels owner scoped and searchable without changing recipe versions", async () => {
+    const first = await createRecipe({ title: "Family snack", labels: ["Sweet", "North Indian"] });
+    const second = await createRecipe({ title: "Other version", labels: ["sweet"] });
+    expect(first.labels).toEqual(["Sweet", "North Indian"]);
+    expect(second.labels).toEqual(["Sweet"]);
+    const mine = await ctx.alice.get("/api/recipes?view=labels");
+    expect(mine.status).toBe(200);
+    expect(mine.body.data).toEqual(expect.arrayContaining(["Sweet", "North Indian"]));
+    const theirs = await ctx.bob.get("/api/recipes?view=labels");
+    expect(theirs.body.data).not.toContain("Sweet");
+    const search = await ctx.alice.get("/api/recipes/search?q=North%20Indian");
+    expect(search.body.data.map((r: { id: string }) => r.id)).toContain(first.id);
+    const updated = await ctx.alice.put(`/api/recipes/${first.id}`).send({ labels: [] });
+    expect(updated.body.data.labels).toEqual([]);
+    expect((await ctx.alice.get("/api/recipes?view=labels")).body.data).toContain("North Indian");
+    expect((await ctx.alice.get(`/api/recipes/${second.id}`)).body.data.labels).toEqual(["Sweet"]);
+    await ctx.alice.delete(`/api/recipes/${first.id}`);
+    await ctx.alice.delete(`/api/recipes/${second.id}`);
+  });
+  it("registers job labels before processing so they remain reusable if a job fails", async () => {
+    const source = await asset(ALICE, "original_video");
+    const jobs = new DrizzleJobRepository(ctx.db as unknown as Database);
+    const created = await jobs.create({ userId: ALICE }, source, undefined, undefined, ["Monsoon specials"]);
+    expect(created?.status).toBe("queued");
+    expect((await ctx.alice.get("/api/recipes?view=labels")).body.data).toContain("Monsoon specials");
+    expect((await ctx.bob.get("/api/recipes?view=labels")).body.data).not.toContain("Monsoon specials");
+  });
   it("creates, reads and lists with wording and order intact", async () => {
     const recipe = await createRecipe({
       instructions: [...body.instructions].reverse(),
@@ -89,6 +118,24 @@ describe("recipes", () => {
     const read = await ctx.alice.get(`/api/recipes/${recipe.id}`);
     expect(read.body.data).toEqual(recipe);
     expect((await ctx.alice.get("/api/recipes")).body.meta.total).toBe(1);
+  });
+
+  it("returns lightweight owner-scoped summaries with validated source filters", async () => {
+    const internet = await createRecipe({ title: "Internet test", description: "Source: Internet" });
+    const family = await createRecipe({ title: "Family test" });
+    const other = await ctx.bob.post("/api/recipes").send({ ...body, title: "Other owner's internet", description: "Source: Internet" });
+    expect(other.status).toBe(201);
+    const result = await ctx.alice.get("/api/recipes?view=summary&source=internet&pageSize=50");
+    expect(result.status).toBe(200);
+    expect(result.body.data.map((item: { id: string }) => item.id)).toContain(internet.id);
+    expect(result.body.data.map((item: { id: string }) => item.id)).not.toContain(family.id);
+    expect(result.body.data.map((item: { id: string }) => item.id)).not.toContain(other.body.data.id);
+    expect(result.body.data[0]).not.toHaveProperty("ingredients");
+    expect(result.body.data[0]).not.toHaveProperty("evidence");
+    expect((await ctx.alice.get("/api/recipes?view=summary&contributorId=invalid")).status).toBe(422);
+    expect((await ctx.alice.get("/api/recipes?source=internet")).status).toBe(422);
+    expect((await ctx.alice.get(`/api/recipes?view=summary&source=internet&contributorId=${MISSING}`)).status).toBe(422);
+    expect((await ctx.bob.delete(`/api/recipes/${other.body.data.id}`)).status).toBe(204);
   });
 
   it("preserves media, evidence, attribution, collections and content on partial update", async () => {

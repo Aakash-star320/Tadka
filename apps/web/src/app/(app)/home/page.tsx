@@ -61,7 +61,7 @@ export default function HomePage() {
                   </div>
                   <div className="card-body">
                     <h3>{recipe.title}</h3>
-                    <p>{recipe.contributor}’s Recipe</p>
+                    <p>{recipe.contributor}’s Recipe · Sample</p>
                   </div>
                 </Link>
               ))}
@@ -83,7 +83,7 @@ export default function HomePage() {
                 >
                   <img src={collection.image} alt={collection.title} />
                   <h3>{collection.title}</h3>
-                  <p>{collection.count} sample recipes</p>
+                  <p>{collection.count} sample recipe</p>
                 </Link>
               ))}
               <Link className="collection-card new-collection" href="/cookbook">
@@ -104,15 +104,15 @@ export default function HomePage() {
             <h2>Your Family Cookbook</h2>
             <dl>
               <div>
-                <dt>42</dt>
+                <dt>1</dt>
                 <dd>Recipes</dd>
               </div>
               <div>
-                <dt>6</dt>
+                <dt>1</dt>
                 <dd>Collections</dd>
               </div>
               <div>
-                <dt>4</dt>
+                <dt>1</dt>
                 <dd>Family Contributors</dd>
               </div>
             </dl>
@@ -129,9 +129,9 @@ export default function HomePage() {
               Keep your family’s wisdom close, from recipes to little kitchen
               secrets.
             </p>
-            <button className="button secondary" disabled>
-              Coming soon
-            </button>
+            <Link className="button secondary" href="/assistant">
+              Chat with Tadka
+            </Link>
           </section>
         </aside>
       </div>

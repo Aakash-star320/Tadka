@@ -3,6 +3,14 @@ export class ApiRequestError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
 }
 
+// Short-lived in-memory recipe cache, isolated by the current access token.
+// In-flight reads are invalidated on writes so they cannot repopulate stale data.
+const recipeCache = new Map<string, { expires: number; value: unknown }>();
+const pending = new Map<string, Promise<unknown>>();
+let generation = 0;
+const cacheMs = 30_000;
+export function clearRecipeCache() { generation++; recipeCache.clear(); pending.clear(); }
+
 /**
  * The browser never receives AWS credentials. This client only forwards a
  * managed-auth bearer token to Express, which authorizes every operation.
@@ -12,6 +20,19 @@ export function createApiClient(accessTokenProvider: AccessTokenProvider) {
 
   return async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     const token = await accessTokenProvider();
+    const method = (init.method ?? "GET").toUpperCase();
+    const cacheable = method === "GET" && !!token && (path.startsWith("/recipes?view=summary") || /^\/recipes\/[0-9a-f-]{36}$/i.test(path));
+    const key = `${baseUrl}\n${token}\n${path}`;
+    if (method !== "GET" && method !== "HEAD") clearRecipeCache();
+    if (cacheable) {
+      const cached = recipeCache.get(key);
+      if (cached && cached.expires > Date.now()) return cached.value as T;
+      if (cached) recipeCache.delete(key);
+      const existing = pending.get(key);
+      if (existing) return existing as Promise<T>;
+    }
+    const version = generation;
+    const fetchData = async (): Promise<T> => {
     const response = await fetch(`${baseUrl}${path}`, {
       ...init,
       headers: {
@@ -28,5 +49,16 @@ export function createApiClient(accessTokenProvider: AccessTokenProvider) {
     }
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
+    };
+    if (!cacheable) return fetchData();
+    const result = fetchData().then((value) => {
+      if (generation === version) {
+        if (recipeCache.size >= 100) recipeCache.delete(recipeCache.keys().next().value!);
+        recipeCache.set(key, { expires: Date.now() + cacheMs, value });
+      }
+      return value;
+    }).finally(() => { if (pending.get(key) === result) pending.delete(key); });
+    pending.set(key, result);
+    return result;
   };
 }

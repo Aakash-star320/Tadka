@@ -1,0 +1,1 @@
+ALTER TABLE "processing_jobs" ADD COLUMN "source_kind" varchar(20);

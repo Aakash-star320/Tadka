@@ -2,19 +2,7 @@ export const demoRecipes = [
   {
     title: "Gajar ka Halwa",
     contributor: "Dadi",
-    image: "/images/demo/halwa.png",
-    note: "Sample family recipe",
-  },
-  {
-    title: "Aloo Paratha",
-    contributor: "Mummy",
-    image: "/images/demo/paratha.png",
-    note: "Sample family recipe",
-  },
-  {
-    title: "Dal Makhani",
-    contributor: "Papa",
-    image: "/images/demo/dal-makhani.png",
+    image: "/images/recipe-placeholder.png",
     note: "Sample family recipe",
   },
 ];
@@ -22,10 +10,7 @@ export const demoRecipes = [
 export const demoCollections = [
   {
     title: "Dadi's Recipes",
-    count: 12,
-    image: "/images/demo/family-portrait.png",
+    count: 1,
+    image: "/images/collection-placeholder.svg",
   },
-  { title: "Festival Specials", count: 8, image: "/images/demo/festival.png" },
-  { title: "Everyday Meals", count: 14, image: "/images/demo/dal-makhani.png" },
-  { title: "Sweets & Desserts", count: 6, image: "/images/demo/halwa.png" },
 ];

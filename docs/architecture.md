@@ -38,7 +38,7 @@ Express API ───────────────► PostgreSQL
 1. The client asks Express for an authorized upload intent.
 2. The client uploads the original video to private S3; the browser never receives broad bucket credentials.
 3. Express creates a processing job referencing the video asset.
-4. For ambiguous quantity analysis only, the processing service extracts a silent clip of at most six seconds around the spoken phrase. Per the user's explicit decision, this clip may contain unblurred faces and is sent to Pegasus with the relevant spoken sentence.
+4. For ambiguous quantity analysis and recipe-specific assistant visual questions, the processing service extracts a silent clip of at most six seconds around the spoken phrase. Per the user's explicit decision, the clip may contain unblurred faces and is sent to Pegasus with the relevant question or spoken sentence. Assistant questions are capped at three clips; broader questions are refused before visual calls.
 5. Other visual analysis uses face-blurred sampled frames. Original videos remain private in S3 and are not sent to the visual model.
 6. Clips are produced on demand from the original only for an authenticated owner and returned through short-lived signed URLs.
 

@@ -1,0 +1,14 @@
+.page { color: #51132d; max-width: 1240px; margin: auto; padding: 20px 0 60px; }
+.back { display: inline-block; color: #691b3b; text-decoration: none; margin-bottom: 25px; }
+.header { border-bottom: 1px solid #efd8c8; margin-bottom: 28px; padding-bottom: 20px; }
+.header h1 { font: 700 clamp(2.2rem, 4vw, 3.5rem) Georgia, serif; margin: 0 0 8px; }
+.header p { margin: 0; font-size: 1rem; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.card { overflow: hidden; border: 1px solid #efd8c8; border-radius: 17px; background: #f9e8d8b3; color: inherit; text-decoration: none; }
+.card img { display: block; width: 100%; height: 165px; object-fit: cover; }
+.card div { padding: 14px 18px; }
+.card h2 { font: 700 1.2rem Georgia, serif; margin: 0 0 8px; }
+.card p { margin: 0; color: #85606b; font-size: .9rem; }
+.card:focus-visible { outline: 3px solid #a64f63; outline-offset: 3px; }
+@media (max-width: 850px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 550px) { .grid { grid-template-columns: 1fr; } }

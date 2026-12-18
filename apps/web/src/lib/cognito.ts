@@ -1,7 +1,7 @@
 "use client";
 
 import { Amplify } from "aws-amplify";
-import { confirmSignIn, fetchAuthSession, getCurrentUser, signIn, signOut } from "aws-amplify/auth";
+import { confirmSignIn, confirmSignUp, fetchAuthSession, getCurrentUser, resendSignUpCode, signIn, signOut, signUp } from "aws-amplify/auth";
 
 const region = process.env.NEXT_PUBLIC_AWS_REGION;
 const userPoolId = process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID;
@@ -11,7 +11,7 @@ if (!region || !userPoolId || !userPoolClientId) throw new Error("Cognito fronte
 
 Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } });
 
-export { confirmSignIn, getCurrentUser, signIn, signOut };
+export { confirmSignIn, confirmSignUp, getCurrentUser, resendSignUpCode, signIn, signOut, signUp };
 
 export async function getAccessToken(): Promise<string | null> {
   const session = await fetchAuthSession();

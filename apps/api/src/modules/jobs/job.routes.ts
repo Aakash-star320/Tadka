@@ -11,7 +11,7 @@ export function createJobRouter(service: JobService) {
       if (!request.auth) throw new AppError(401, "UNAUTHENTICATED", "Authentication is required");
       const assetId = idSchema.safeParse(request.params.assetId);
       if (!assetId.success) throw new AppError(422, "VALIDATION_ERROR", "Invalid media asset ID");
-      response.status(201).json({ success: true, data: await service.create(request.auth, assetId.data, request.body.contributorId) });
+      response.status(201).json({ success: true, data: await service.create(request.auth, assetId.data, request.body.contributorId, request.body.sourceKind, request.body.labels) });
     } catch (error) { next(error); }
   });
   router.get("/jobs/:jobId", async (request, response, next) => {

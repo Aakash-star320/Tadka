@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tadka | Product Feature & Use Case Brief</title>
+<style>
+  @page { size: A4; margin: 17mm 17mm 18mm; }
+  :root { --wine:#581532; --wine2:#7b2948; --ink:#302129; --muted:#735f64; --cream:#fff8ef; --peach:#f5e2d1; --line:#e8d4c5; --gold:#d99542; --green:#376951; --blue:#486479; }
+  * { box-sizing:border-box; }
+  html { color:var(--ink); background:white; font-family:"Aptos","Segoe UI",Arial,sans-serif; font-size:8.9pt; line-height:1.36; }
+  body { margin:0; }
+  h1,h2,h3,p,ul,ol { margin-top:0; }
+  h1,h2 { font-family:Georgia,"Times New Roman",serif; color:var(--wine); }
+  h1 { font-size:33pt; line-height:1.06; letter-spacing:-.03em; margin:0 0 12pt; }
+  h2 { font-size:18.5pt; line-height:1.1; margin:0 0 7pt; }
+  h3 { font-size:11pt; line-height:1.25; margin:0 0 5pt; color:var(--wine); }
+  p { margin-bottom:4.5pt; }
+  ul,ol { padding-left:17pt; margin-bottom:7pt; }
+  li { margin:0 0 4pt; }
+  a { color:inherit; }
+  .page { position:relative; min-height:259mm; padding:10mm 12mm 12mm; page-break-after:always; break-after:page; }
+  .page:last-child { page-break-after:auto; break-after:auto; }
+  .eyebrow { color:var(--wine2); font-size:8pt; font-weight:800; letter-spacing:.15em; text-transform:uppercase; margin-bottom:8pt; }
+  .subhead { color:var(--muted); font-size:12pt; max-width:125mm; line-height:1.45; }
+  .topline { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:7pt; margin-bottom:17pt; color:var(--muted); font-size:8pt; }
+  .brand { font-family:Georgia,serif; font-size:12pt; font-weight:700; color:var(--wine); }
+  .footer { position:absolute; bottom:0; left:0; right:0; border-top:1px solid var(--line); padding-top:6pt; display:flex; justify-content:space-between; color:var(--muted); font-size:7.5pt; }
+  .cover { min-height:259mm; padding:16mm 12mm 13mm; overflow:hidden; background:var(--cream); border-radius:4mm; }
+  .cover:before { content:""; position:absolute; width:118mm; height:118mm; right:-44mm; top:-42mm; border:1px solid #dcb88f; border-radius:50%; box-shadow:0 0 0 12mm #f5e2d144,0 0 0 26mm #f5e2d122; }
+  .cover:after { content:""; position:absolute; width:56mm; height:56mm; right:13mm; top:31mm; border:1px solid #dcb88f; border-radius:50%; }
+  .cover .brandline { position:relative; z-index:1; display:flex; align-items:center; gap:10pt; margin-bottom:54mm; color:var(--wine); font:700 17pt Georgia,serif; }
+  .mark { display:grid; place-items:center; width:34pt; height:34pt; border:1.5pt solid var(--gold); border-radius:50%; color:var(--gold); font-size:18pt; }
+  .cover h1 { position:relative; z-index:1; max-width:142mm; font-size:39pt; }
+  .cover .subhead { position:relative; z-index:1; max-width:130mm; font-size:14pt; }
+  .cover .tag { position:relative; z-index:1; display:inline-block; margin-top:12pt; padding:6pt 10pt; border:1px solid #d7b89c; border-radius:20pt; color:var(--wine); font-size:8pt; font-weight:700; }
+  .cover-band { position:absolute; left:0; right:0; bottom:37mm; height:36mm; padding:9mm 12mm; color:#fff8ef; background:var(--wine); }
+  .cover-band strong { display:block; font:17pt Georgia,serif; margin-bottom:3pt; }
+  .cover-band span { font-size:9pt; opacity:.9; }
+  .cover-meta { position:absolute; bottom:18mm; left:12mm; right:12mm; display:flex; justify-content:space-between; color:var(--muted); font-size:8pt; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:9pt; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8pt; }
+  .card { padding:8pt; border:1px solid var(--line); border-radius:3mm; background:#fffdf9; break-inside:avoid; }
+  .tint { background:var(--cream); }
+  .stat { color:var(--wine); font:700 18pt Georgia,serif; display:block; margin-bottom:3pt; }
+  .small { color:var(--muted); font-size:8.5pt; }
+  .callout { padding:10pt 12pt; background:#f8eadb; border-radius:2.5mm; border:1px solid #ead1b8; }
+  .callout strong { color:var(--wine); }
+  .pill { display:inline-block; vertical-align:middle; border-radius:20pt; padding:2pt 6pt; font-size:7pt; font-weight:800; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+  .live { color:#24563e; background:#e2f0e8; }
+  .partial { color:#775017; background:#fff0d8; }
+  .demo { color:#455f74; background:#e6eef4; }
+  .planned { color:#605866; background:#eeeaf1; }
+  table { width:100%; border-collapse:collapse; font-size:7.5pt; margin:6pt 0 7pt; }
+  th { text-align:left; color:#fff8ef; background:var(--wine); font-size:7.5pt; padding:4pt 5pt; }
+  td { vertical-align:top; border-bottom:1px solid var(--line); padding:4pt 5pt; }
+  tr { break-inside:avoid; }
+  .feature { font-weight:700; color:var(--wine); min-width:27mm; }
+  .workflow { display:flex; align-items:stretch; gap:5pt; margin:10pt 0; }
+  .step { flex:1; padding:7pt 6pt; text-align:center; border:1px solid var(--line); border-radius:2mm; background:var(--cream); font-size:8pt; }
+  .arrow { align-self:center; color:var(--gold); font-weight:bold; }
+  .usecase { border-left:3px solid var(--gold); padding:1pt 0 1pt 9pt; margin:0 0 6pt; break-inside:avoid; }
+  .usecase h3 { margin-bottom:3pt; }
+  .label { color:var(--muted); font-size:7.5pt; font-weight:700; text-transform:uppercase; letter-spacing:.07em; }
+  .prompt { color:var(--wine); font-style:italic; }
+  .two-col { columns:2; column-gap:16pt; }
+  .two-col li { break-inside:avoid; }
+  .check { color:var(--green); font-weight:700; }
+  .caution { color:#8a5127; font-weight:700; }
+  .source { font-size:7.5pt; color:var(--muted); }
+  .avoid-break { break-inside:avoid; }
+  @media screen { body { background:#eee7df; padding:16px; } .page { width:210mm; min-height:297mm; margin:0 auto 16px; padding:17mm 17mm 18mm; background:white; box-shadow:0 3px 18px #35252a22; } .cover { padding:16mm 12mm 13mm; } }
+</style>
+</head>
+<body>
+<section class="page cover">
+  <div class="brandline"><span class="mark">✳</span><span>Tadka</span></div>
+  <p class="eyebrow">Project handoff · use case planning</p>
+  <h1>Keep family cooking knowledge alive.</h1>
+  <p class="subhead">Product features, user needs, current prototype boundaries, and a ready-to-use brief for generating use cases and a project usefulness report.</p>
+  <span class="tag">A family recipe archive grounded in its original sources</span>
+  <div class="cover-band"><strong>From cooking video to reviewed family recipe</strong><span>Preserve the words, quantities, contributor, and visual evidence behind each dish.</span></div>
+  <div class="cover-meta"><span>Prepared for teammate handoff</span><span>Project brief · December 2026</span></div>
+</section>
+
+<section class="page">
+  <div class="topline"><span class="brand">Tadka</span><span>01 · Product overview</span></div>
+  <p class="eyebrow">The product</p>
+  <h2>A personal archive for recipes that belong to a family.</h2>
+  <p>Tadka helps a home cook preserve a recipe from a family cooking video, keep it connected to the person who shared it, review a structured recipe candidate, and return later to the source-backed cooking details. It is designed around family-specific knowledge rather than generic recipe generation.</p>
+  <div class="grid3">
+    <article class="card tint"><span class="stat">Preserve</span><strong>Keep the recording</strong><p class="small">Upload a cooking video into private storage and associate it with a contributor or mark it as an internet source.</p></article>
+    <article class="card tint"><span class="stat">Attribute</span><strong>Keep authorship clear</strong><p class="small">Retain contributor-specific recipe versions and label speech, observations, AI suggestions, and user edits separately.</p></article>
+    <article class="card tint"><span class="stat">Return</span><strong>Find and ask</strong><p class="small">Browse recipes by source and ask recipe-specific questions about recorded words and relevant video moments.</p></article>
+  </div>
+  <h3 style="margin-top:15pt">Typical preservation journey</h3>
+  <div class="workflow">
+    <div class="step"><b>1 · Choose video</b><br>Upload privately</div><span class="arrow">›</span>
+    <div class="step"><b>2 · Add context</b><br>Contributor or internet</div><span class="arrow">›</span>
+    <div class="step"><b>3 · Process</b><br>Track job status</div><span class="arrow">›</span>
+    <div class="step"><b>4 · Review</b><br>Edit candidate details</div><span class="arrow">›</span>
+    <div class="step"><b>5 · Keep</b><br>Browse and ask</div>
+  </div>
+  <div class="callout"><strong>Core product promise:</strong> make a family recipe easier to preserve, understand, and revisit without erasing who taught it or changing how they described it.</div>
+  <h3 style="margin-top:14pt">Who benefits</h3>
+  <div class="grid2">
+    <div class="card"><b>Family archivist / home cook</b><p class="small">Wants to save a relative’s cooking knowledge before it is lost, and organize recipes in one private place.</p></div>
+    <div class="card"><b>Recipe contributor</b><p class="small">Wants their name, speech, and family-specific variation to remain attached to what they taught.</p></div>
+    <div class="card"><b>Family member learning the dish</b><p class="small">Wants to check ingredients, quantities, steps, and visual cues while cooking.</p></div>
+    <div class="card"><b>Person saving an internet recipe</b><p class="small">Wants internet-sourced cooking videos and recipes kept distinct from family-contributed versions.</p></div>
+  </div>
+  <div class="footer"><span>Purpose and workflow summarized from repository architecture and app flows.</span><span>Tadka · 1</span></div>
+</section>
+
+<section class="page">
+  <div class="topline"><span class="brand">Tadka</span><span>02 · Feature inventory</span></div>
+  <p class="eyebrow">What the project includes</p>
+  <h2>Feature map and implementation status</h2>
+  <p class="small">Status describes the checked-in prototype, not a production deployment. External credentials, cloud resources, and processing providers must be configured for connected flows.</p>
+  <table>
+    <thead><tr><th>Feature</th><th>What it does</th><th>Status in prototype</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">Sign-in &amp; private workspace</td><td>Email/password sign-in, session-guarded app pages, authenticated API requests.</td><td><span class="pill live">Implemented</span><br><span class="small">Cognito configuration required.</span></td></tr>
+      <tr><td class="feature">Video preservation</td><td>Choose a video, validate type/size (up to 2 GB), upload to private S3 using a short-lived upload URL, confirm upload, choose contributor or Internet, and follow job status.</td><td><span class="pill partial">Integrated flow</span><br><span class="small">AWS setup required; processing mode matters.</span></td></tr>
+      <tr><td class="feature">Candidate generation</td><td>Modelled job lifecycle produces a candidate for human review; candidates are not silently approved.</td><td><span class="pill partial">Provider-dependent</span><br><span class="small">Development worker can create an empty placeholder; complete transcription pipeline is not a turnkey demo.</span></td></tr>
+      <tr><td class="feature">Recipe review &amp; editing</td><td>Load real recipe data, edit title/ingredients/quantities/instructions, save updates, and inspect provenance and evidence.</td><td><span class="pill live">API-backed</span><br><span class="small">Sample recipe route is explicitly illustrative and edits are not saved.</span></td></tr>
+      <tr><td class="feature">Evidence &amp; provenance</td><td>Distinguish contributor speech, visual observation, AI inference, and user edits; show certainty and recorded timestamps where present.</td><td><span class="pill live">Implemented</span><br><span class="small">Evidence appears only when source records exist.</span></td></tr>
+      <tr><td class="feature">Recipe-specific assistant</td><td>Ask about a selected recipe. Text planning/synthesis uses configurable Groq GPT-OSS-20B or Gemini; visual checks use short silent clips with TwelveLabs when required.</td><td><span class="pill partial">Integrated, setup-dependent</span><br><span class="small">Text API key required; video analysis also requires private media access and TwelveLabs setup.</span></td></tr>
+      <tr><td class="feature">Family contributors</td><td>Add and browse contributors; open recipes associated with a person; preserve attribution when a contributor is archived.</td><td><span class="pill partial">Mixed</span><br><span class="small">Real add/list path; sample profiles and summary figures are demo content.</span></td></tr>
+      <tr><td class="feature">Internet source shelf</td><td>Mark an upload as internet-sourced and filter/browse those saved recipes separately.</td><td><span class="pill partial">API-backed path</span><br><span class="small">End-to-end processing depends on configured worker.</span></td></tr>
+      <tr><td class="feature">Search &amp; collections</td><td>Intended search across recipe, ingredient, contributor, and collection; organize recipes into named collections.</td><td><span class="pill demo">Mixed</span><br><span class="small">Search screen and cookbook collections UI are sample/demo; backend contracts and API operations exist.</span></td></tr>
+      <tr><td class="feature">Home dashboard</td><td>Quick entry to preservation, cookbook, and assistant.</td><td><span class="pill demo">Demo content</span><br><span class="small">Displayed recipes, collections, and counts are illustrative.</span></td></tr>
+    </tbody>
+  </table>
+  <div class="footer"><span>Source review: web routes/components, API modules, contracts, AI service and docs.</span><span>Tadka · 2</span></div>
+</section>
+
+<section class="page">
+  <div class="topline"><span class="brand">Tadka</span><span>03 · Use case starter set</span></div>
+  <p class="eyebrow">Scenarios for teammate expansion</p>
+  <h2>Use cases to develop into detailed flows</h2>
+  <p class="small">Each brief gives an actor, goal, trigger, and outcome. Add preconditions, main flow, alternate/error flows, and acceptance criteria in the teammate’s use case report.</p>
+  <div class="usecase"><h3>UC-01 · Sign in to a private cookbook</h3><p><span class="label">Actor:</span> cookbook owner. <span class="label">Goal:</span> access their family archive securely. <span class="label">Trigger:</span> open the app or sign in. <span class="label">Outcome:</span> authenticated user reaches their owner-scoped workspace; unauthenticated access returns to sign-in.</p></div>
+  <div class="usecase"><h3>UC-02 · Preserve a family cooking video</h3><p><span class="label">Actor:</span> family archivist. <span class="label">Goal:</span> start saving a relative’s recipe. <span class="label">Trigger:</span> choose a video on Preserve a Recipe. <span class="label">Outcome:</span> video uploads privately, contributor is associated, and processing progress is visible.</p></div>
+  <div class="usecase"><h3>UC-03 · Save an internet recipe separately</h3><p><span class="label">Actor:</span> home cook. <span class="label">Goal:</span> keep an external recipe without attributing it to a family member. <span class="label">Trigger:</span> select Internet as the source during upload. <span class="label">Outcome:</span> source attribution is retained and the recipe is browsable in the Internet section.</p></div>
+  <div class="usecase"><h3>UC-04 · Review and correct a generated candidate</h3><p><span class="label">Actor:</span> recipe owner / family reviewer. <span class="label">Goal:</span> make the candidate faithful before approval. <span class="label">Trigger:</span> open a candidate marked ready for review. <span class="label">Outcome:</span> owner edits supported fields, checks evidence, saves, and decides whether the version is approved.</p></div>
+  <div class="usecase"><h3>UC-05 · Preserve natural quantities and source differences</h3><p><span class="label">Actor:</span> recipe reviewer. <span class="label">Goal:</span> keep wording such as “thoda sa” intact while reviewing separate AI suggestions. <span class="label">Trigger:</span> inspect an ingredient with quantity evidence. <span class="label">Outcome:</span> contributor wording, AI estimate, certainty, and rationale remain visibly distinct.</p></div>
+  <div class="usecase"><h3>UC-06 · Ask a text question about one recipe</h3><p><span class="label">Actor:</span> family member cooking the dish. <span class="label">Goal:</span> retrieve a detail from recorded recipe fields or speech. <span class="label">Trigger:</span> select a recipe and submit a question. <span class="label">Outcome:</span> concise answer cites saved fields or contributor speech; unsupported details are identified as unknown.</p></div>
+  <div class="usecase"><h3>UC-07 · Ask a video-grounded question</h3><p><span class="label">Actor:</span> family member learning a technique. <span class="label">Goal:</span> ask what is visible at a relevant moment. <span class="label">Trigger:</span> ask about a visual detail. <span class="label">Outcome:</span> a focused, bounded silent clip is checked when available; the answer exposes visual evidence or states that it is insufficient.</p></div>
+  <div class="usecase"><h3>UC-08 · Browse a contributor’s recipe history</h3><p><span class="label">Actor:</span> family member. <span class="label">Goal:</span> find recipes associated with a particular person. <span class="label">Trigger:</span> open contributor profile. <span class="label">Outcome:</span> see the owner-scoped recipes and retain each contributor-specific version separately.</p></div>
+  <div class="footer"><span>These are candidate use cases, not a claim that every path is production-ready.</span><span>Tadka · 3</span></div>
+</section>
+
+<section class="page">
+  <div class="topline"><span class="brand">Tadka</span><span>04 · Value and guardrails</span></div>
+  <p class="eyebrow">Why Tadka is useful</p>
+  <h2>It protects the meaning behind the recipe.</h2>
+  <div class="grid2">
+    <article class="card"><h3>Reduces loss of oral knowledge</h3><p class="small">A family cooking video can hold explanations, gestures, texture cues, and quantities that are hard to reconstruct from a conventional ingredient list.</p></article>
+    <article class="card"><h3>Makes recordings easier to revisit</h3><p class="small">Structured ingredients and steps help family members locate a detail without replaying a long video from the beginning.</p></article>
+    <article class="card"><h3>Keeps people and versions visible</h3><p class="small">Contributor attribution and separate recipe versions protect the fact that a dish may differ from one family member to another.</p></article>
+    <article class="card"><h3>Builds trust through evidence</h3><p class="small">Visible provenance helps a reviewer tell what was said, what was observed, what AI suggested, and what a person later changed.</p></article>
+    <article class="card"><h3>Respects natural cooking language</h3><p class="small">Phrases such as “thoda sa”, “one handful”, and “salt to taste” remain meaningful recipe text instead of being silently converted into exact measurements.</p></article>
+    <article class="card"><h3>Supports safer AI assistance</h3><p class="small">The assistant is designed to stay within one selected recipe and say when evidence does not answer a question, instead of filling gaps with generic advice.</p></article>
+  </div>
+  <h3 style="margin-top:15pt">Non-negotiable product rules</h3>
+  <ul class="two-col">
+    <li>Original videos remain private; clients never receive storage keys.</li>
+    <li>Scope recipe data to the authenticated owner.</li>
+    <li>Keep contributor speech, visual observations, AI inferences, user edits, and general advice attributable as separate evidence types.</li>
+    <li>Do not silently standardize natural quantity wording.</li>
+    <li>Never merge or overwrite a contributor-specific recipe version.</li>
+    <li>Do not invent timestamps, timings, or unsupported cooking facts.</li>
+    <li>Keep candidates reviewable; do not imply generated content is approved.</li>
+    <li>Visual assistant checks are narrow, silent clips; original video is not sent to the model.</li>
+  </ul>
+  <div class="callout"><strong>Privacy note for the project report:</strong> current assistant visual analysis may use silent clips up to six seconds without face blurring, as explicitly approved for this feature. Such clips can still identify people. Other external visual analysis uses face-blurred sampled frames; blurring is not a guarantee of anonymity.</div>
+  <div class="footer"><span>Value statements describe product intent; no unsupported impact metrics are claimed.</span><span>Tadka · 4</span></div>
+</section>
+
+<section class="page">
+  <div class="topline"><span class="brand">Tadka</span><span>05 · Teammate handoff</span></div>
+  <p class="eyebrow">Copy-ready assignment</p>
+  <h2>Generate the use cases and usefulness report</h2>
+  <div class="card tint" style="padding:14pt">
+    <p><b>Prompt for teammate</b></p>
+    <p>Using the attached <i>Tadka Feature &amp; Use Case Brief</i>, prepare a final-submission-ready use case report and a project usefulness report. Tadka is a private family recipe archive that helps a home cook preserve cooking knowledge from video, retain contributor attribution and distinct recipe versions, review evidence-linked recipe candidates, browse family and internet recipes, and ask recipe-specific questions about recorded speech and video.</p>
+    <p>For each use case, provide: ID and name; primary actor; goal; trigger; preconditions; postconditions; main success flow; alternate, validation, failure, and recovery flows; business rules; data/privacy boundary; and testable acceptance criteria. Include at least: sign-in; private video upload with contributor or Internet source; job progress and retry; candidate review/edit/approval; evidence and quantity provenance; recipe search and browsing; contributor recipe history; recipe-specific text assistant; video-evidence question; and handling insufficient evidence/provider failure.</p>
+    <p>In the usefulness section explain the problem, target users, current workaround, benefits to family knowledge preservation, attribution, discoverability, and trust. Distinguish intended benefits from measured outcomes; do not invent adoption numbers or performance claims. Clearly mark prototype/demo limitations: sample cookbook/search/home data; collections UI not complete; development processing may create an empty placeholder candidate; complete processing and visual AI depend on cloud/provider configuration.</p>
+    <p>Honor these invariants throughout: natural quantities stay as spoken/written; contributor versions are never merged; evidence sources remain distinct; no unsupported durations or timestamps; owner-scoped access; original videos remain private; generated candidates require human review. Use the attached feature status rather than presenting planned or demo-only behavior as shipped.</p>
+  </div>
+  <h3 style="margin-top:14pt">Suggested report structure</h3>
+  <ol>
+    <li>Executive summary and problem statement</li>
+    <li>Stakeholders, actors, and operating context</li>
+    <li>System boundary and assumptions</li>
+    <li>Feature status: implemented, provider-dependent, demo, and future work</li>
+    <li>Use case diagram and detailed use case specifications</li>
+    <li>Exception flows, privacy, accessibility, and evidence rules</li>
+    <li>Why the project is useful; benefits and limitations</li>
+    <li>Acceptance criteria and future evaluation plan</li>
+  </ol>
+  <h3>Source basis</h3>
+  <p class="source">Prepared from the current repository: <code>docs/architecture.md</code>, <code>docs/api-contract.md</code>, <code>docs/decisions.md</code>, web app routes/components, Express modules, shared contracts, and AI-service configuration. Provider and cloud behavior may vary with local credentials and deployment setup.</p>
+  <div class="footer"><span>Use this brief as input; teammate should verify claims against the final submission build.</span><span>Tadka · 5</span></div>
+</section>
+</body>
+</html>

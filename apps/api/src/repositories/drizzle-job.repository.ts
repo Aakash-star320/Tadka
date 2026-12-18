@@ -2,15 +2,15 @@ import type { AuthContext, ProcessingJobResponse } from "@tadka/contracts";
 import { contributors, mediaAssets, processingJobs, type Database } from "@tadka/db";
 import { and, eq, isNull, isNotNull } from "drizzle-orm";
 import type { JobRepository } from "../modules/jobs/job.service.js";
+import { registerLabels } from "./database.js";
 
 function toResponse(row: typeof processingJobs.$inferSelect): ProcessingJobResponse | null {
-  // Legacy records may lack attribution and are not suitable for this API.
-  if (!row.contributorId) return null;
   const failed = row.status === "failed";
   return {
     id: row.id,
     sourceVideoAssetId: row.sourceVideoAssetId,
-    contributorId: row.contributorId,
+    contributorId: row.contributorId ?? undefined,
+    sourceKind: row.sourceKind === "internet" ? "internet" : undefined,
     status: row.status,
     progressPercent: row.progressPercent,
     recipeCandidateId: row.recipeCandidateId ?? undefined,
@@ -31,9 +31,14 @@ export class DrizzleJobRepository implements JobRepository {
     const [row] = await this.db.select({ id: contributors.id }).from(contributors).where(and(eq(contributors.id, contributorId), eq(contributors.ownerUserId, auth.userId), isNull(contributors.archivedAt))).limit(1);
     return !!row;
   }
-  public async create(auth: AuthContext, assetId: string, contributorId: string) {
-    const [row] = await this.db.insert(processingJobs).values({ ownerUserId: auth.userId, sourceVideoAssetId: assetId, contributorId, status: "queued", progressPercent: 0 }).onConflictDoNothing().returning();
-    return row ? toResponse(row) : null;
+  public async create(auth: AuthContext, assetId: string, contributorId?: string, sourceKind?: "internet", labels: string[] = []) {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.insert(processingJobs).values({ ownerUserId: auth.userId, sourceVideoAssetId: assetId, contributorId, sourceKind, status: "queued", progressPercent: 0 }).onConflictDoNothing().returning();
+      if (!row) return null;
+      const canonical = await registerLabels(tx, auth, labels);
+      if (canonical.length) await tx.update(processingJobs).set({ labels: canonical }).where(eq(processingJobs.id, row.id));
+      return toResponse(row);
+    });
   }
   public async findById(auth: AuthContext, jobId: string) {
     const [row] = await this.db.select().from(processingJobs).where(and(eq(processingJobs.id, jobId), eq(processingJobs.ownerUserId, auth.userId))).limit(1);

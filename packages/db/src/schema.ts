@@ -55,6 +55,14 @@ export const dishFamilies = pgTable("dish_families", {
   updatedAt,
 }, (table) => [index("dish_families_owner_name_idx").on(table.ownerUserId, table.canonicalName)]);
 
+/** Reusable user-created labels; labels on recipes remain specific to each version. */
+export const recipeLabels = pgTable("recipe_labels", {
+  id: id("id"),
+  ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
+  name: varchar("name", { length: 80 }).notNull(),
+  createdAt,
+}, (table) => [uniqueIndex("recipe_labels_owner_name_unique").on(table.ownerUserId, sql`lower(${table.name})`)]);
+
 export const mediaAssets = pgTable("media_assets", {
   id: id("id"),
   ownerUserId: varchar("owner_user_id", { length: 255 }).notNull().references(() => users.id),
@@ -81,6 +89,7 @@ export const recipeVersions = pgTable("recipe_versions", {
   preparationDurationText: varchar("preparation_duration_text", { length: 300 }),
   cookingDurationText: varchar("cooking_duration_text", { length: 300 }),
   originalVideoAssetId: uuid("original_video_asset_id").references(() => mediaAssets.id),
+  labels: text("labels").array().notNull().default(sql`'{}'::text[]`),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt,
   updatedAt,
@@ -195,6 +204,8 @@ export const processingJobs = pgTable("processing_jobs", {
   sourceVideoAssetId: uuid("source_video_asset_id").notNull().references(() => mediaAssets.id),
   /** Nullable for legacy jobs; new candidate jobs require an owner-scoped contributor. */
   contributorId: uuid("contributor_id").references(() => contributors.id),
+  sourceKind: varchar("source_kind", { length: 20 }),
+  labels: text("labels").array().notNull().default(sql`'{}'::text[]`),
   status: processingStatus("status").default("uploaded").notNull(),
   progressPercent: integer("progress_percent").default(0).notNull(),
   recipeCandidateId: uuid("recipe_candidate_id").references(() => recipeVersions.id),

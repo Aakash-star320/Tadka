@@ -6,6 +6,7 @@ import {
   recipeVersionSchema,
   contributorSchema,
   collectionSchema,
+  recipeLabelsSchema,
 } from "./domain.js";
 
 export const pageQuerySchema = z.object({
@@ -13,6 +14,16 @@ export const pageQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
 });
 export type PageQuery = z.infer<typeof pageQuerySchema>;
+
+/** Optional lightweight list mode; the default recipe list remains unchanged. */
+export const recipeListQuerySchema = pageQuerySchema.extend({
+  view: z.enum(["full", "summary", "labels"]).default("full"),
+  source: z.literal("internet").optional(),
+  contributorId: idSchema.optional(),
+}).refine((query) => !(query.source && query.contributorId), "Choose one source filter");
+export type RecipeListQuery = z.infer<typeof recipeListQuerySchema>;
+export const recipeSummarySchema = recipeVersionSchema.pick({ id: true, title: true, description: true, contributorId: true, lifecycle: true, updatedAt: true, labels: true });
+export type RecipeSummary = z.infer<typeof recipeSummarySchema>;
 
 export const apiErrorSchema = z.object({
   code: z.string().min(1),
@@ -37,6 +48,7 @@ export type ApiResponse<T> = ApiSuccess<T> | ApiFailure;
 
 export const createRecipeSchema = z.object({
   title: z.string().min(1).max(200),
+  labels: recipeLabelsSchema.optional(),
   description: z.string().max(5_000).optional(),
   contributorId: idSchema.optional(),
   dishFamilyId: idSchema.optional(),

@@ -146,6 +146,9 @@ export const mediaAssetSchema = z.object({
 });
 export type MediaAsset = z.infer<typeof mediaAssetSchema>;
 
+export const recipeLabelSchema = z.string().trim().min(1).max(80).refine((value) => !value.includes("\0"), "Invalid label");
+export const recipeLabelsSchema = z.array(recipeLabelSchema).max(20).refine((labels) => new Set(labels.map((label) => label.toLowerCase())).size === labels.length, "Labels must be unique");
+
 /** A contributor-specific preparation; never a merged, inferred family recipe. */
 export const recipeVersionSchema = z.object({
   id: idSchema,
@@ -153,6 +156,7 @@ export const recipeVersionSchema = z.object({
   dishFamilyId: idSchema.optional(),
   contributorId: idSchema.optional(),
   title: z.string().min(1).max(200),
+  labels: recipeLabelsSchema.optional(),
   description: z.string().max(5_000).optional(),
   lifecycle: recipeLifecycleSchema,
   preparationDurationText: z.string().max(300).optional(),

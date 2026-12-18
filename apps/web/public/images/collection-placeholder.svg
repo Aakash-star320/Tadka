@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" role="img" aria-labelledby="title">
+  <title id="title">Recipe collection</title>
+  <rect width="480" height="260" fill="#f6e2d2"/>
+  <circle cx="240" cy="130" r="76" fill="#fbeee3"/>
+  <path d="M194 95c19-6 34-3 46 7 12-10 27-13 46-7v74c-19-6-34-3-46 7-12-10-27-13-46-7z" fill="none" stroke="#691b3b" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M240 102v74M204 112c10-2 18-1 26 3m-26 11c10-2 18-1 26 3m20-14c8-4 16-5 26-3m-26 17c8-4 16-5 26-3" fill="none" stroke="#a54f50" stroke-width="3" stroke-linecap="round"/>
+  <path d="M126 45c22 8 32 22 34 44M354 215c-22-8-32-22-34-44" fill="none" stroke="#dfae8c" stroke-width="3" stroke-linecap="round"/>
+</svg>

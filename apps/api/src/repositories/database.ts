@@ -18,6 +18,14 @@ export async function ensureOwner(
     .onConflictDoNothing();
 }
 
+/** Store reusable names under this owner and return the registry's canonical spelling. */
+export async function registerLabels(db: Database, auth: AuthContext, names: string[]): Promise<string[]> {
+  if (!names.length) return [];
+  await db.insert(schema.recipeLabels).values(names.map((name) => ({ ownerUserId: auth.userId, name }))).onConflictDoNothing();
+  const all = await db.select({ name: schema.recipeLabels.name }).from(schema.recipeLabels).where(eq(schema.recipeLabels.ownerUserId, auth.userId));
+  return names.map((name) => all.find((item) => item.name.toLowerCase() === name.toLowerCase())?.name ?? name);
+}
+
 export async function findOwnedAsset(
   db: Database,
   auth: AuthContext,

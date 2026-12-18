@@ -8,6 +8,31 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /recipes/{recipeId}/steps/{stepId}/clip:
+    parameters:
+      - { name: recipeId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } }
+      - { name: stepId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } }
+    post:
+      summary: Prepare a short private video moment for an owned recipe step
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false } } } }
+      responses:
+        '200':
+          description: Short-lived signed playback capability URL and expiration
+          content: { application/json: { schema: { type: object, required: [success, data], properties: { success: { const: true }, data: { type: object, required: [playbackUrl, expiresAt], properties: { playbackUrl: { type: string }, expiresAt: { type: string, format: date-time } } } } } } }
+        '404': { description: Recipe, step, video or timestamp unavailable }
+        '503': { description: Clip preparation unavailable }
+  /step-clips/play/{token}:
+    get:
+      security: []
+      summary: Play a private clip using its short-lived signed bearer URL
+      parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
+      responses: { '200': { description: MP4 clip }, '206': { description: MP4 byte range }, '404': { description: Expired or invalid capability }, '416': { description: Invalid byte range } }
+  /recipes/{recipeId}/assistant:
+    parameters: [ { name: recipeId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } } ]
+    post:
+      summary: Ask a question grounded in an owned saved recipe and its evidence
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 } } } } } }
+      responses: { '200': { description: Answer with saved recipe field, contributor speech, and/or visual evidence sources }, '404': { $ref: '#/components/responses/NotFound' }, '422': { $ref: '#/components/responses/ValidationError' }, '503': { description: Assistant unavailable } }
   /media/{assetId}/jobs:
     parameters: [ { name: assetId, in: path, required: true, schema: { $ref: '#/components/schemas/Uuid' } } ]
     post:
@@ -76,11 +101,12 @@ paths:
       responses: { '201': { $ref: '#/components/responses/RecipeSuccess' }, '422': { $ref: '#/components/responses/ValidationError' } }
     get:
       summary: List recipe versions owned by caller
-      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' } ]
+      description: Use view=summary for lightweight cards, optionally filtered by internet source or contributorId. Use view=labels for reusable owner-scoped label names. The default returns full recipe details.
+      parameters: [ { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { name: view, in: query, schema: { type: string, enum: [full, summary, labels], default: full } }, { name: source, in: query, schema: { type: string, enum: [internet] } }, { name: contributorId, in: query, schema: { $ref: '#/components/schemas/Uuid' } } ]
       responses: { '200': { $ref: '#/components/responses/RecipeList' } }
   /recipes/search:
     get:
-      summary: Search recipe title, ingredients, contributor, and collections
+      summary: Search recipe title, labels, ingredients, contributor, and collections
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 120 } }
         - { $ref: '#/components/parameters/Page' }
@@ -105,15 +131,16 @@ components:
     CreateProcessingJob:
       type: object
       additionalProperties: false
-      required: [contributorId]
-      properties: { contributorId: { $ref: '#/components/schemas/Uuid' } }
+      properties: { contributorId: { $ref: '#/components/schemas/Uuid' }, sourceKind: { type: string, enum: [internet] }, labels: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 80 } } }
+      not: { required: [contributorId, sourceKind] }
     ProcessingJob:
       type: object
-      required: [id, sourceVideoAssetId, contributorId, status, progressPercent, createdAt, updatedAt]
+      required: [id, sourceVideoAssetId, status, progressPercent, createdAt, updatedAt]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         sourceVideoAssetId: { $ref: '#/components/schemas/Uuid' }
         contributorId: { $ref: '#/components/schemas/Uuid' }
+        sourceKind: { type: string, enum: [internet] }
         status: { enum: [uploaded, queued, preprocessing, transcribing, analyzing, generating_candidate, candidate_ready, failed] }
         progressPercent: { type: integer, minimum: 0, maximum: 100 }
         recipeCandidateId: { $ref: '#/components/schemas/Uuid' }
@@ -149,7 +176,7 @@ components:
     CreateRecipe:
       type: object
       required: [title]
-      properties: { title: { type: string, minLength: 1, maxLength: 200 }, description: { type: string }, contributorId: { $ref: '#/components/schemas/Uuid' }, dishFamilyId: { $ref: '#/components/schemas/Uuid' }, collectionIds: { type: array, items: { $ref: '#/components/schemas/Uuid' } }, originalVideoAssetId: { $ref: '#/components/schemas/Uuid' }, ingredients: { type: array, items: { $ref: '#/components/schemas/Ingredient' } }, instructions: { type: array, items: { $ref: '#/components/schemas/Instruction' } } }
+      properties: { title: { type: string, minLength: 1, maxLength: 200 }, labels: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 80 } }, description: { type: string }, contributorId: { $ref: '#/components/schemas/Uuid' }, dishFamilyId: { $ref: '#/components/schemas/Uuid' }, collectionIds: { type: array, items: { $ref: '#/components/schemas/Uuid' } }, originalVideoAssetId: { $ref: '#/components/schemas/Uuid' }, ingredients: { type: array, items: { $ref: '#/components/schemas/Ingredient' } }, instructions: { type: array, items: { $ref: '#/components/schemas/Instruction' } } }
     Envelope: { type: object, required: [success, data], properties: { success: { const: true }, data: {} } }
     Error: { type: object, required: [success, error], properties: { success: { const: false }, error: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, details: {} } } } }
   responses:

@@ -27,6 +27,12 @@ leave that field empty. Do not assume a household utensil is calibrated, convert
 relative portion to teaspoons or millilitres, invent an amount, or use generic recipe
 knowledge. If the video is insufficient to infer an amount, say not enough evidence.
 
+If both fill levels are expressed as fractions of the utensil's total capacity,
+estimate the amount poured as initial fill minus remaining fill. Keep the values
+consistent and clearly distinguish bowl capacity from initial contents. Do not
+invent a numeric fraction for descriptions like "nearly empty". If either fill
+level cannot be estimated, do not calculate a quantity from the fill levels.
+
 Return a JSON object only with these string fields: source (screen_text,
 visual_observation, or insufficient_evidence), written_text, utensil, initial_fill,
 remaining_fill, amount_poured, explanation, confidence (high, medium, or low).

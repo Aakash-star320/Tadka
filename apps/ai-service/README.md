@@ -1,5 +1,14 @@
 # Internal media worker
 
+## Recipe assistant text provider
+
+The recipe question-answering assistant uses `ASSISTANT_PROVIDER` from
+`apps/ai-service/.env`. It is set to `groq` here with `GROQ_MODEL_ID` defaulting
+to `openai/gpt-oss-20b`; paste the API key into `GROQ_API_KEY`. Set
+`ASSISTANT_PROVIDER=gemini` to use the existing Gemini integration instead.
+This provider handles text planning and answer synthesis only. Video checks
+continue to use the configured Twelve Labs integration.
+
 ## Standalone Pegasus quantity analysis
 
 `pegasus_quantity.py` is an experimental Bedrock adapter. It extracts a newly
@@ -20,10 +29,24 @@ default US West region and global inference profile. The output must not exist
 already. FFmpeg and ffprobe are required; temporary clips are removed after the
 request. The adapter and `quantity_orchestrator.py` are kept out of the safe
 `development` worker mode, but are wired into the explicitly enabled
-`processing` mode. That mode validates the Nova candidate, resolves eligible
+`processing` mode. That mode validates the recipe candidate, resolves eligible
 ambiguous quantities, and persists the candidate plus evidence atomically.
-Direct Twelve Labs API support is not implemented yet; the provider boundary
-is ready for that fallback if Bedrock access stays blocked.
+For direct Twelve Labs access, put the key in `apps/ai-service/.env` as
+`TWELVELABS_API_KEY` and set `PEGASUS_PROVIDER=twelvelabs`. This file is
+gitignored. Direct quantity analysis uses Pegasus 1.6 by default. Install the requirements again after updating them. The worker loads
+the root `.env` and then this file; pre-existing environment variables take
+precedence. Bedrock remains available with `PEGASUS_PROVIDER=bedrock`.
+For transcript-to-recipe extraction, set `RECIPE_PROVIDER=gemini` and add
+`GEMINI_API_KEY` to `apps/ai-service/.env`. `GEMINI_MODEL_ID` defaults to
+`gemini-3.5-flash-lite`. Google receives the timestamped transcript, not the
+video. Google API billing, data terms and account limits apply. Set
+`RECIPE_PROVIDER=bedrock` to use Nova when Bedrock access is restored.
+Direct requests send the silent, potentially unblurred clip to Twelve Labs and
+are billed by Twelve Labs, not AWS. Test one clip from the repository root:
+
+```powershell
+apps/ai-service/.venv/Scripts/python.exe apps/ai-service/twelvelabs_quantity.py 'C:\Users\ankit\Downloads\food_sample_video.mp4' --start 25.079 --end 25.76 --spoken 'थोड़ा सा नमक' --ingredient salt --output uploads/twelvelabs-salt-result.json
+```
 
 The worker is an explicitly enabled database poller with a safe
 **development** mode and a real **processing** mode.
@@ -31,7 +54,7 @@ It claims queued jobs atomically with PostgreSQL `FOR UPDATE SKIP LOCKED`, check
 that the original asset and contributor belong to the job owner, downloads the
 original through server-side S3 permissions, and extracts local audio with FFmpeg.
 Development mode saves an empty, clearly marked candidate. Processing mode uses
-the configured Transcribe, Nova, and Pegasus adapters and persists only
+the configured Transcribe, recipe extraction, and Pegasus adapters and persists only
 validated, source-linked candidate data. A failed visual quantity analysis is
 nonfatal and leaves the original spoken quantity unchanged.
 

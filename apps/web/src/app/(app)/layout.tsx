@@ -11,6 +11,7 @@ const activePageForPath = (pathname: string) => {
   if (pathname.startsWith("/search")) return "Search";
   if (pathname.startsWith("/preserve")) return "Preserve a Recipe";
   if (pathname.startsWith("/family")) return "Family";
+  if (pathname.startsWith("/assistant")) return "Cooking Assistant";
   return "Home";
 };
 

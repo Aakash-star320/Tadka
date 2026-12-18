@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { ApiSuccess, Ingredient, Instruction, RecipeDetail, UpdateRecipeInput } from "@tadka/contracts";
-import { createApiClient } from "../../../../lib/api";
+import { stepVideoMoment, type ApiSuccess, type Ingredient, type Instruction, type RecipeDetail, type StepClipResponse, type UpdateRecipeInput } from "@tadka/contracts";
+import { ApiRequestError, createApiClient } from "../../../../lib/api";
 import { getAccessToken } from "../../../../lib/cognito";
 import styles from "./page.module.css";
+import { RecipeAssistant } from "./recipe-assistant";
+import { RecipeLabels } from "../../../../components/recipe-labels";
 
 const api = createApiClient(getAccessToken);
 
@@ -13,11 +15,54 @@ function labelSource(source: string) {
   return ({ contributor_speech: "Contributor speech", visual_observation: "Visual observation", ai_inference: "AI inference", user_edit: "Your edit", general_cooking_advice: "General advice" } as Record<string, string>)[source] ?? source;
 }
 
+function formatTimestamp(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = (seconds % 60).toFixed(1).padStart(4, "0");
+  return `${minutes}:${remainder}`;
+}
+
+function StepVideo({ recipeId, step, recipe }: { recipeId: string; step: Instruction; recipe: RecipeDetail }) {
+  const [playbackUrl, setPlaybackUrl] = useState("");
+  const [expiresAt, setExpiresAt] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const moment = stepVideoMoment(step, recipe.evidence ?? [], recipe.originalVideoAssetId);
+  const available = Boolean(step.id && moment && recipe.originalVideoAssetId);
+
+  async function watch() {
+    if (!step.id || loading) return;
+    if (visible) { setVisible(false); return; }
+    if (playbackUrl && Date.now() < expiresAt) { setVisible(true); return; }
+    setLoading(true); setError(""); setPlaybackUrl("");
+    try {
+      const response = await api<ApiSuccess<StepClipResponse>>(`/recipes/${encodeURIComponent(recipeId)}/steps/${encodeURIComponent(step.id)}/clip`, {
+        method: "POST", body: JSON.stringify({}),
+      });
+      setPlaybackUrl(new URL(response.data.playbackUrl, process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001/api").toString());
+      setExpiresAt(Date.parse(response.data.expiresAt));
+      setVisible(true);
+    } catch (cause) {
+      setError(cause instanceof ApiRequestError && cause.status === 404
+        ? "Video moment unavailable for this step."
+        : "Could not prepare the video moment. Please try again.");
+    } finally { setLoading(false); }
+  }
+
+  return <div className={styles.stepVideo}>
+    {moment && <small>{moment.source === "speech" ? "Contributor speech" : "Source"}: {formatTimestamp(moment.timestamp.startSeconds)}–{formatTimestamp(moment.timestamp.endSeconds)} ({moment.timestamp.certainty}){moment.source === "speech" ? " · May not show the action" : ""}</small>}
+    {available ? <button type="button" className={styles.watchStep} disabled={loading} aria-expanded={visible} onClick={() => void watch()}>{loading ? "Preparing video…" : visible ? "Hide video moment" : playbackUrl ? "Show video moment" : "Watch video moment"}</button> : <small>Video moment unavailable</small>}
+    {error && <p className={styles.stepVideoError} role="alert">{error}</p>}
+    {visible && playbackUrl && <video className={styles.stepPlayer} controls playsInline src={playbackUrl} aria-label="Video moment for this recipe step" onError={() => { setPlaybackUrl(""); setVisible(false); setError("Could not play the video moment. Please try again."); }} />}
+  </div>;
+}
+
 export function RealRecipeReview({ recipeId }: { recipeId: string }) {
   const [recipe, setRecipe] = useState<RecipeDetail>();
   const [title, setTitle] = useState("");
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [instructions, setInstructions] = useState<Instruction[]>([]);
+  const [labels, setLabels] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +74,7 @@ export function RealRecipeReview({ recipeId }: { recipeId: string }) {
     setTitle(data.title);
     setIngredients(data.ingredients.map((item) => ({ ...item })));
     setInstructions(data.instructions.map((item) => ({ ...item })));
+    setLabels(data.labels ?? []);
   }
 
   useEffect(() => {
@@ -57,7 +103,7 @@ export function RealRecipeReview({ recipeId }: { recipeId: string }) {
     }
     setSaving(true); setError(""); setNotice("");
     try {
-      const input: UpdateRecipeInput = { title: title.trim(), ingredients, instructions };
+      const input: UpdateRecipeInput = { title: title.trim(), ingredients, instructions, labels };
       const response = await api<ApiSuccess<RecipeDetail>>(`/recipes/${encodeURIComponent(recipeId)}`, { method: "PUT", body: JSON.stringify(input) });
       loadDraft(response.data);
       setEditing(false);
@@ -80,6 +126,7 @@ export function RealRecipeReview({ recipeId }: { recipeId: string }) {
         <p className={styles.demo}>{isCandidate ? "RECIPE FOR REVIEW" : "FAMILY RECIPE"}</p>
         <h1>{editing ? <input aria-label="Recipe title" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} /> : recipe.title}</h1>
         <p>{isCandidate ? "Review and edit your family recipe" : "Your saved family recipe"}</p>
+        {recipe.description && <p>{recipe.description}</p>}
       </div>
       <div className={styles.actions}>
         {editing ? <>
@@ -91,6 +138,7 @@ export function RealRecipeReview({ recipeId }: { recipeId: string }) {
     {isCandidate && <p className={styles.alert}>This recipe is ready for your review. Check the contributor’s words, suggestions, and instructions before using it.</p>}
     {error && <p className={styles.alert} role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    {editing ? <RecipeLabels value={labels} onChange={setLabels} disabled={saving} /> : labels.length > 0 && <p>Labels: {labels.join(", ")}</p>}
     <nav className={styles.tabs} aria-label="Recipe sections">
       <button type="button" className={tab === "recipe" ? styles.active : ""} onClick={() => setTab("recipe")}>Recipe</button>
       <button type="button" className={tab === "evidence" ? styles.active : ""} onClick={() => setTab("evidence")}>Evidence &amp; provenance</button>
@@ -122,7 +170,7 @@ export function RealRecipeReview({ recipeId }: { recipeId: string }) {
             {editing ? <label className={styles.editFields}>Instruction <textarea value={step.text} maxLength={8000} onChange={(event) => setInstructions((all) => all.map((item, i) => i === index ? { ...item, text: event.target.value } : item))} /></label> : <p>{step.text}</p>}
             {step.tip && <p>Tip: {step.tip}</p>}
             {step.visualCue && <p>Visual cue: {step.visualCue}</p>}
-            {step.timestamp && <small>Source: {step.timestamp.startSeconds.toFixed(1)}–{step.timestamp.endSeconds.toFixed(1)} seconds ({step.timestamp.certainty})</small>}
+            <StepVideo recipeId={recipeId} step={step} recipe={recipe} />
           </div>
         </article>)}
         {editing && <button className={styles.addItem} type="button" onClick={() => setInstructions((items) => [...items, { position: Math.max(0, ...items.map((item) => item.position)) + 1, text: "", evidenceIds: [], visualObservationIds: [] }])}>+ Add step</button>}
@@ -134,5 +182,6 @@ export function RealRecipeReview({ recipeId }: { recipeId: string }) {
       {recipe.evidence?.map((item) => <article key={item.id}><b>{labelSource(item.kind)}</b>{item.excerpt && <p>“{item.excerpt}”</p>}<small>{item.certainty}{item.timestamp && ` · ${item.timestamp.startSeconds.toFixed(1)}–${item.timestamp.endSeconds.toFixed(1)} seconds`}</small></article>)}
       {recipe.visualObservations?.map((item) => <article key={item.id}><b>Visual observation</b><p>{item.description}</p>{item.startSeconds !== undefined && item.endSeconds !== undefined && <small>{item.startSeconds.toFixed(1)}–{item.endSeconds.toFixed(1)} seconds</small>}</article>)}
     </section>}
+    <RecipeAssistant recipeId={recipeId} />
   </section>;
 }

@@ -4,6 +4,8 @@ import type {
   CreateCollectionInput,
   PageQuery,
   RecipeSearchQuery,
+  RecipeListQuery,
+  RecipeSummary,
   UpdateRecipeInput,
   UpdateContributorInput,
   UpdateCollectionInput,
@@ -34,6 +36,8 @@ export interface RecipeRepository {
   create(auth: AuthContext, input: CreateRecipeInput): Promise<RecipeVersion>;
   findById(auth: AuthContext, recipeId: Id): Promise<RecipeVersion | null>;
   list(auth: AuthContext, query: PageQuery): Promise<{ items: RecipeVersion[]; total: number }>;
+  listSummaries(auth: AuthContext, query: RecipeListQuery): Promise<{ items: RecipeSummary[]; total: number }>;
+  listLabels?(auth: AuthContext): Promise<string[]>;
   search(
     auth: AuthContext,
     query: RecipeSearchQuery,

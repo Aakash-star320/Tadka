@@ -39,6 +39,18 @@ class NoVisualAnalysis:
         return []
 
 
+def quantity_suggestion(visual):
+    """Never display an explicit lack of evidence as a quantity."""
+    source = visual.get("source")
+    suggestion = visual.get("written_text") if source == "screen_text" else visual.get("amount_poured") if source == "visual_observation" else None
+    if not isinstance(suggestion, str) or not suggestion.strip() or len(suggestion) > 300:
+        return None
+    normalized = " ".join(suggestion.casefold().split()).strip(" .!?")
+    if normalized in {"unknown", "not determined", "undetermined", "not visible", "unclear", "n/a"} or any(phrase in normalized for phrase in ("not enough evidence", "insufficient evidence")):
+        return None
+    return suggestion
+
+
 class S3Storage:
     def __init__(self, client, bucket: str):
         self.client, self.bucket = client, bucket
@@ -73,7 +85,7 @@ class JobStore:
                         SELECT id FROM processing_jobs WHERE status = 'queued'
                         ORDER BY created_at, id FOR UPDATE SKIP LOCKED LIMIT 1
                     ) AND status = 'queued'
-                    RETURNING id, owner_user_id, source_video_asset_id, contributor_id
+                    RETURNING id, owner_user_id, source_video_asset_id, contributor_id, source_kind
                 """)
                 return cursor.fetchone()
 
@@ -82,9 +94,9 @@ class JobStore:
             with self.db.cursor() as cursor:
                 cursor.execute("""
                     SELECT a.storage_key FROM media_assets a
-                    JOIN contributors c ON c.id = %s AND c.owner_user_id = %s
-                    WHERE a.id = %s AND a.owner_user_id = %s AND a.kind = 'original_video'
-                """, (job[3], job[1], job[2], job[1]))
+                    WHERE (%s::uuid IS NULL OR EXISTS (SELECT 1 FROM contributors c WHERE c.id = %s AND c.owner_user_id = %s))
+                      AND a.id = %s AND a.owner_user_id = %s AND a.kind = 'original_video'
+                """, (job[3], job[3], job[1], job[2], job[1]))
                 row = cursor.fetchone()
                 if row is None:
                     raise ValueError("Invalid job source")
@@ -119,6 +131,7 @@ class JobStore:
                       "Development placeholder. No transcription or AI analysis was performed. "
                       "Add the ingredients and instructions during review.", job[2]))
                 recipe_id = cursor.fetchone()[0]
+                cursor.execute("UPDATE recipe_versions SET labels = (SELECT labels FROM processing_jobs WHERE id = %s AND owner_user_id = %s) WHERE id = %s AND owner_user_id = %s", (job[0], job[1], recipe_id, job[1]))
                 cursor.execute("""
                     UPDATE processing_jobs SET status = 'candidate_ready', progress_percent = 100,
                         recipe_candidate_id = %s, updated_at = now()
@@ -134,18 +147,19 @@ class JobStore:
                 cursor.execute("""
                     SELECT j.id FROM processing_jobs j
                     JOIN media_assets a ON a.id = j.source_video_asset_id AND a.owner_user_id = j.owner_user_id
-                    JOIN contributors c ON c.id = j.contributor_id AND c.owner_user_id = j.owner_user_id
                     WHERE j.id = %s AND j.owner_user_id = %s AND j.source_video_asset_id = %s
-                        AND j.contributor_id = %s AND j.status = 'generating_candidate'
+                        AND j.contributor_id IS NOT DISTINCT FROM %s AND j.status = 'generating_candidate'
+                        AND (j.contributor_id IS NULL OR EXISTS (SELECT 1 FROM contributors c WHERE c.id = j.contributor_id AND c.owner_user_id = j.owner_user_id))
                     FOR UPDATE OF j
                 """, (job[0], job[1], job[2], job[3]))
                 if cursor.fetchone() is None:
                     raise ValueError("Job state changed")
                 cursor.execute("""
-                    INSERT INTO recipe_versions (owner_user_id, contributor_id, title, lifecycle, original_video_asset_id)
-                    VALUES (%s, %s, %s, 'candidate', %s) RETURNING id
-                """, (job[1], job[3], candidate["title"], job[2]))
+                    INSERT INTO recipe_versions (owner_user_id, contributor_id, title, description, lifecycle, original_video_asset_id)
+                    VALUES (%s, %s, %s, %s, 'candidate', %s) RETURNING id
+                """, (job[1], job[3], candidate["title"], "Source: Internet" if job[4] == "internet" else None, job[2]))
                 recipe_id = cursor.fetchone()[0]
+                cursor.execute("UPDATE recipe_versions SET labels = (SELECT labels FROM processing_jobs WHERE id = %s AND owner_user_id = %s) WHERE id = %s AND owner_user_id = %s", (job[0], job[1], recipe_id, job[1]))
                 evidence_by_id = {}
                 for item in candidate["ingredients"] + candidate["steps"]:
                     for excerpt in item["source_excerpts"]:
@@ -166,9 +180,7 @@ class JobStore:
                     raw = entry.get("visual_result") or {}
                     visual = raw.get("result") or {}
                     source = visual.get("source")
-                    suggestion = visual.get("written_text") if source == "screen_text" else visual.get("amount_poured") if source == "visual_observation" else None
-                    if not isinstance(suggestion, str) or not suggestion.strip() or len(suggestion) > 300:
-                        suggestion = None
+                    suggestion = quantity_suggestion(visual)
                     explanation = visual.get("explanation")
                     if suggestion and (not isinstance(explanation, str) or not explanation.strip() or len(explanation) > 1000):
                         suggestion = None
@@ -287,6 +299,10 @@ def main():
     # Dependencies are imported here so mock unit tests don't need AWS or PostgreSQL.
     import boto3
     import psycopg
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+    load_dotenv(Path(__file__).with_name(".env"))
 
     mode = os.environ.get("TADKA_WORKER_MODE")
     if mode not in ("development", "processing"):
@@ -302,14 +318,30 @@ def main():
         if mode == "processing":
             from functools import partial
             from botocore.config import Config
-            from pegasus_quantity import analyze_quantity
-            from pipeline_providers import AmazonTranscriber, NovaRecipeExtractor
+            from pipeline_providers import AmazonTranscriber, GeminiRecipeExtractor, NovaRecipeExtractor
             transcriber = AmazonTranscriber(s3, boto3.client("transcribe", region_name=region), bucket)
-            runtime = boto3.client("bedrock-runtime", region_name=region, config=Config(read_timeout=300, retries={"max_attempts": 0}))
-            extractor = NovaRecipeExtractor(runtime, os.environ.get("NOVA_MODEL_ID", "global.amazon.nova-2-lite-v1:0"))
-            pegasus_region = os.environ.get("PEGASUS_AWS_REGION", "us-west-2")
-            pegasus = boto3.client("bedrock-runtime", region_name=pegasus_region, config=Config(read_timeout=300, retries={"max_attempts": 0}))
-            analyzer = partial(analyze_quantity, client=pegasus, model_id=os.environ.get("PEGASUS_MODEL_ID", "global.twelvelabs.pegasus-1-5-v1:0"))
+            recipe_provider = os.environ.get("RECIPE_PROVIDER", "gemini")
+            if recipe_provider == "gemini":
+                extractor = GeminiRecipeExtractor(os.environ.get("GEMINI_API_KEY", ""), os.environ.get("GEMINI_MODEL_ID", "gemini-3.5-flash-lite"))
+            elif recipe_provider == "bedrock":
+                runtime = boto3.client("bedrock-runtime", region_name=region, config=Config(read_timeout=300, retries={"max_attempts": 0}))
+                extractor = NovaRecipeExtractor(runtime, os.environ.get("NOVA_MODEL_ID", "global.amazon.nova-2-lite-v1:0"))
+            else:
+                raise RuntimeError("RECIPE_PROVIDER must be gemini or bedrock")
+            provider = os.environ.get("PEGASUS_PROVIDER", "bedrock")
+            if provider == "twelvelabs":
+                from twelvelabs_quantity import analyze_quantity
+                api_key = os.environ.get("TWELVELABS_API_KEY", "").strip()
+                if not api_key:
+                    raise RuntimeError("TWELVELABS_API_KEY is required for the Twelve Labs provider")
+                analyzer = partial(analyze_quantity, api_key=api_key)
+            elif provider == "bedrock":
+                from pegasus_quantity import analyze_quantity
+                pegasus_region = os.environ.get("PEGASUS_AWS_REGION", "us-west-2")
+                pegasus = boto3.client("bedrock-runtime", region_name=pegasus_region, config=Config(read_timeout=300, retries={"max_attempts": 0}))
+                analyzer = partial(analyze_quantity, client=pegasus, model_id=os.environ.get("PEGASUS_MODEL_ID", "global.twelvelabs.pegasus-1-5-v1:0"))
+            else:
+                raise RuntimeError("PEGASUS_PROVIDER must be bedrock or twelvelabs")
         while True:
             handled = process_real(store, storage, FFmpegProcessor(), transcriber, extractor, analyzer) if mode == "processing" else process_one(store, storage, FFmpegProcessor(), DevelopmentTranscriber(), NoVisualAnalysis())
             if not handled:

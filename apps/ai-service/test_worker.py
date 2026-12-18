@@ -2,7 +2,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from worker import DevelopmentTranscriber, NoVisualAnalysis, process_one
+from worker import DevelopmentTranscriber, NoVisualAnalysis, process_one, quantity_suggestion
+
+
+class QuantitySuggestionTest(unittest.TestCase):
+    def test_insufficient_evidence_is_not_a_quantity(self):
+        for value in ("not enough evidence", "Insufficient evidence to estimate", "unknown"):
+            self.assertIsNone(quantity_suggestion({"source": "visual_observation", "amount_poured": value}))
+        self.assertIsNone(quantity_suggestion({"source": "insufficient_evidence", "amount_poured": "1 tsp"}))
+        self.assertEqual(quantity_suggestion({"source": "screen_text", "written_text": "1/4 tsp salt (As per taste)"}), "1/4 tsp salt (As per taste)")
+        self.assertEqual(quantity_suggestion({"source": "visual_observation", "amount_poured": "approximately one-third of the bowl"}), "approximately one-third of the bowl")
 
 
 class Store:

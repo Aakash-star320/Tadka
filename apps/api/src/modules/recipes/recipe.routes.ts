@@ -1,6 +1,6 @@
 import {
   createRecipeSchema,
-  pageQuerySchema,
+  recipeListQuerySchema,
   recipeSearchQuerySchema,
   updateRecipeSchema,
 } from "@tadka/contracts";
@@ -27,8 +27,17 @@ export function createRecipeRouter(service: RecipeService): ExpressRouter {
 
   router.get("/", async (request, response) => {
     const auth = requireAuth(request);
-    const query = parseInput(pageQuerySchema, request.query);
-    const { items, total } = await service.list(auth, query);
+    const query = parseInput(recipeListQuerySchema, request.query);
+    if (query.view === "labels") {
+      if (query.source || query.contributorId) { response.status(422).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Source filters require summary view" } }); return; }
+      response.json({ success: true, data: await service.listLabels(auth) });
+      return;
+    }
+    if (query.view === "full" && (query.source || query.contributorId)) {
+      response.status(422).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Source filters require summary view" } });
+      return;
+    }
+    const { items, total } = query.view === "summary" ? await service.listSummaries(auth, query) : await service.list(auth, query);
     const meta = { page: query.page, pageSize: query.pageSize, total };
     response.json({ success: true, data: items, meta });
   });

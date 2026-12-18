@@ -342,6 +342,13 @@
 .reviewIngredient small { color: #805d66; line-height: 1.4; }
 .instructions article.reviewStep { grid-template-columns: 28px 1fr; }
 .reviewStep p { font-size: .9rem; line-height: 1.45; }
+.stepVideo { display: grid; justify-items: start; gap: 8px; margin-top: 10px; }
+.stepVideo small { color: #805d66; line-height: 1.4; }
+.watchStep { border: 1px solid #d8b7a8; border-radius: 9px; background: #fff9f2; color: #60152f; padding: 8px 12px; font-weight: 700; }
+.watchStep:hover:not(:disabled) { background: #f8e7d9; }
+.watchStep:disabled { opacity: .6; }
+.stepVideo .stepVideoError { color: #842e36; margin: 0; }
+.stepPlayer { display: block; width: 100%; max-width: 520px; max-height: 300px; border-radius: 10px; background: #2a1118; }
 .editFields, .editFields label { display: grid; gap: 5px; }
 .editFields { gap: 10px; }
 .editFields input, .editFields textarea, .title h1 input {
@@ -351,6 +358,16 @@
 .editFields textarea { min-height: 85px; resize: vertical; }
 .suggestion { border-radius: 9px; background: #f9e9d7; padding: 10px; font-size: .85rem; }
 .addItem { margin-top: 14px; border: 1px solid #d8b7a8; border-radius: 9px; background: #fff9f2; color: #60152f; padding: 8px 12px; font-weight: 700; }
+.assistantPanel { margin-top: 24px; max-width: 760px; padding: 22px; border: 1px solid #efd8c8; border-radius: 18px; background: #faeadb; }
+.assistantPanel h2 { font: 700 1.5rem Georgia, serif; margin: 0 0 8px; }
+.assistantPanel p { line-height: 1.5; }
+.assistantPanel form { display: grid; gap: 8px; }
+.assistantPanel textarea { resize: vertical; min-height: 76px; padding: 12px; border: 1px solid #d8b7a8; border-radius: 12px; background: #fffaf5; color: #491128; font: inherit; }
+.assistantPanel button { justify-self: start; border: 0; border-radius: 12px; background: #621237; color: white; padding: 11px 18px; font-weight: 700; }
+.assistantPanel button:disabled { opacity: .55; }
+.assistantAnswer { margin-top: 18px; padding: 14px; border-radius: 12px; background: #fffaf5; }
+.assistantAnswer small { color: #805d66; }
+.assistantAnswer ul { padding-left: 20px; }
 @media (max-width: 980px) {
   .columns {
     grid-template-columns: 1fr 1fr;

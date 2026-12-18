@@ -5,6 +5,7 @@ import type {
   PageQuery,
   RecipeRepository,
   RecipeSearchQuery,
+  RecipeListQuery,
   UpdateRecipeInput,
 } from "@tadka/contracts";
 import { AppError, MissingResourceError } from "../../errors.js";
@@ -25,6 +26,15 @@ export class RecipeService {
 
   public async list(auth: AuthContext, query: PageQuery) {
     return this.recipes.list(auth, query);
+  }
+
+  public async listSummaries(auth: AuthContext, query: RecipeListQuery) {
+    return this.recipes.listSummaries(auth, query);
+  }
+
+  public async listLabels(auth: AuthContext) {
+    if (!this.recipes.listLabels) throw new AppError(503, "LABELS_UNAVAILABLE", "Labels are unavailable.");
+    return this.recipes.listLabels(auth);
   }
 
   public async search(auth: AuthContext, query: RecipeSearchQuery) {

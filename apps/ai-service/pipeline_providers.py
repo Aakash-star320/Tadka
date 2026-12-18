@@ -7,8 +7,10 @@ import time
 import unicodedata
 import uuid
 from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 
-from recipe_sample import PROMPT, generate
+from recipe_sample import PROMPT, generate, words_from_transcript
 
 NOVA_PROMPT = PROMPT + """
 For each ingredient additionally include ambiguous_quantity, a boolean. It is true
@@ -133,3 +135,66 @@ class NovaRecipeExtractor:
     def extract(self, transcript):
         response = generate(transcript, self.client, model_id=self.model_id, system_prompt=NOVA_PROMPT)
         return validate_candidate(response["candidate"])
+
+
+class GeminiRecipeExtractor:
+    """Use Gemini for text extraction while retaining transcript evidence validation."""
+    def __init__(self, api_key, model_id="gemini-3.5-flash-lite", opener=urlopen):
+        if not api_key or not api_key.strip():
+            raise ValueError("GEMINI_API_KEY is required")
+        if not model_id.startswith("gemini-") or not all(c.isalnum() or c in "-." for c in model_id):
+            raise ValueError("Invalid Gemini model ID")
+        self.api_key, self.model_id, self.opener = api_key, model_id, opener
+
+    def converse(self, *, modelId, system, messages, inferenceConfig):
+        body = {"systemInstruction": {"parts": [{"text": system[0]["text"]}]},
+                "contents": [{"role": "user", "parts": [{"text": messages[0]["content"][0]["text"]}]}],
+                "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 8192, "temperature": 0.1}}
+        request = Request(f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_id}:generateContent",
+                          data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                          headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key}, method="POST")
+        for attempt in range(3):
+            try:
+                with self.opener(request, timeout=300) as response:
+                    envelope = json.loads(response.read())
+                break
+            except HTTPError as error:
+                if error.code != 503 or attempt == 2:
+                    raise
+                time.sleep(2 ** attempt)
+        candidates = envelope.get("candidates") or []
+        if not candidates or candidates[0].get("finishReason") != "STOP":
+            raise ValueError("Gemini did not complete its response")
+        parts = candidates[0].get("content", {}).get("parts", [])
+        text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
+        return {"stopReason": "end_turn", "output": {"message": {"content": [{"text": text}]}}, "usage": envelope.get("usageMetadata", {})}
+
+    def extract(self, transcript):
+        response = generate(transcript, self, model_id=self.model_id, system_prompt=NOVA_PROMPT)
+        candidate = response["candidate"]
+        # A quotation can straddle the fixed excerpt boundaries. Restore only a
+        # uniquely matching adjacent original excerpt, never invented wording.
+        words = words_from_transcript(transcript)
+        groups = []
+        for offset in range(0, len(words), 12):
+            group = words[offset:offset + 12]
+            groups.append({"id": len(groups), "start": group[0]["start"], "end": group[-1]["end"], "text": " ".join(word["text"] for word in group), "words": group})
+        for ingredient in candidate.get("ingredients", []):
+            quantity = ingredient.get("spoken_quantity")
+            excerpts = ingredient.get("source_excerpts", [])
+            if not isinstance(quantity, str) or not quantity.strip() or not excerpts:
+                continue
+            ids = {entry["id"] for entry in excerpts}
+            source = " ".join(entry["text"] for entry in sorted(excerpts, key=lambda item: item["id"]))
+            if _normal(quantity) in _normal(source):
+                continue
+            matches = []
+            for group in groups:
+                if group["id"] in ids or not any(abs(group["id"] - identifier) == 1 for identifier in ids):
+                    continue
+                combined = sorted([*excerpts, group], key=lambda item: item["id"])
+                if _normal(quantity) in _normal(" ".join(item["text"] for item in combined)):
+                    matches.append(group)
+            if len(matches) == 1:
+                ingredient["source_excerpts"] = sorted([*excerpts, matches[0]], key=lambda item: item["id"])
+        return validate_candidate(candidate)

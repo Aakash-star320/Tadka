@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, recipeVersionSchema } from "./domain.js";
+import { idSchema, recipeLabelsSchema, recipeVersionSchema } from "./domain.js";
 
 export const processingStatusSchema = z.enum([
   "uploaded",
@@ -14,14 +14,15 @@ export const processingStatusSchema = z.enum([
 export type ProcessingStatus = z.infer<typeof processingStatusSchema>;
 
 /** The contributor belongs to the authenticated owner; clients never submit a user ID. */
-export const createProcessingJobSchema = z.object({ contributorId: idSchema }).strict();
+export const createProcessingJobSchema = z.object({ contributorId: idSchema.optional(), sourceKind: z.literal("internet").optional(), labels: recipeLabelsSchema.optional() }).strict().refine((value) => !(value.contributorId && value.sourceKind), "Choose a contributor or internet, not both");
 export type CreateProcessingJobInput = z.infer<typeof createProcessingJobSchema>;
 
 /** Public job status deliberately excludes owner identifiers and private media locations. */
 export const processingJobResponseSchema = z.object({
   id: idSchema,
   sourceVideoAssetId: idSchema,
-  contributorId: idSchema,
+  contributorId: idSchema.optional(),
+  sourceKind: z.literal("internet").optional(),
   status: processingStatusSchema,
   progressPercent: z.number().int().min(0).max(100),
   recipeCandidateId: idSchema.optional(),

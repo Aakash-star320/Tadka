@@ -38,6 +38,15 @@ describe("processing jobs", () => {
     expect((await request(app).get(`/api/jobs/${jobId}`)).status).toBe(200);
     expect(repository.findById).toHaveBeenCalledWith(auth, jobId);
   });
+  it("allows an unspecified source or an internet recipe without a contributor", async () => {
+    const { app, repository } = setup();
+    expect((await request(app).post(`/api/media/${assetId}/jobs`).send({})).status).toBe(201);
+    expect(repository.create).toHaveBeenCalledWith(auth, assetId, undefined, undefined, undefined);
+    expect(repository.hasActiveContributor).not.toHaveBeenCalled();
+    expect((await request(app).post(`/api/media/${assetId}/jobs`).send({ sourceKind: "internet" })).status).toBe(201);
+    expect(repository.create).toHaveBeenCalledWith(auth, assetId, undefined, "internet", undefined);
+    expect((await request(app).post(`/api/media/${assetId}/jobs`).send({ contributorId, sourceKind: "internet" })).status).toBe(422);
+  });
   it("hides other owners' assets, contributors and jobs and reports duplicate active jobs", async () => {
     const { app, repository } = setup();
     vi.mocked(repository.findOwnedOriginal).mockResolvedValueOnce(null);

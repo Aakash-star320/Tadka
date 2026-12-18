@@ -7,6 +7,9 @@ export function createUserBootstrapMiddleware(users: UserBootstrapService): Requ
   return async (request, _response, next) => {
     try {
       if (!request.auth) throw new AppError(401, "UNAUTHENTICATED", "Authentication is required");
+      // Reads are already owner-scoped and do not require creating or updating
+      // a local user row. Writes still bootstrap before their foreign keys run.
+      if (request.method === "GET" || request.method === "HEAD") { next(); return; }
       await users.bootstrap(request.auth);
       next();
     } catch (error) {

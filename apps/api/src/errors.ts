@@ -68,11 +68,19 @@ function toAppError(error: unknown): AppError {
 
 export const errorHandler: ErrorRequestHandler = (
   error,
-  _request,
+  request,
   response,
   _next,
 ) => {
   const appError = toAppError(error);
+  if (request.path.endsWith("/assistant") && appError.status === 422) {
+    const parserError = error as { type?: unknown; status?: unknown; length?: unknown; limit?: unknown };
+    console.error("[assistant] Request rejected:", JSON.stringify({
+      code: appError.code, message: appError.message, details: appError.details,
+      parserType: parserError?.type, parserStatus: parserError?.status,
+      bodyLength: parserError?.length, bodyLimit: parserError?.limit,
+    }, null, 2));
+  }
   response.status(appError.status).json({
     success: false,
     error: {

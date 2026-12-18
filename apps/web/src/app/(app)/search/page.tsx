@@ -1,121 +1,60 @@
-"use client";
+﻿"use client";
 import Link from "next/link";
-import { useState } from "react";
-import { Icon } from "../../../components/icon";
+import { useEffect, useMemo, useState } from "react";
+import type { ApiSuccess, RecipeVersion } from "@tadka/contracts";
+import { createApiClient } from "../../../lib/api";
+import { getAccessToken } from "../../../lib/cognito";
 import styles from "./page.module.css";
-const results = [
-  ["Gajar ka Halwa", "Dadi's sample recipe"],
-  ["Gajar Halwa (Quick)", "Mummy's sample recipe"],
-  ["Gajar Halwa (Traditional)", "Papa's sample recipe"],
-  ["Gajar Halwa with Mawa", "Nani's sample recipe"],
-  ["Gajar Halwa (Festive)", "Dadi's sample recipe"],
-  ["Gajar ka Halwa (Family version)", "Mummy's sample recipe"],
-];
+
+const api = createApiClient(getAccessToken);
+const normalize = (value: string) => value.trim().normalize("NFKC").toLocaleLowerCase();
+type SearchRecipe = RecipeVersion & { labels?: string[] };
+
 export default function SearchPage() {
-  const [query, setQuery] = useState("gajar ka halwa");
-  const [tab, setTab] = useState("all");
-  return (
-    <section className={styles.page}>
-      <div className={styles.banner}>
-        <div>
-          <h1>Search Recipes</h1>
-          <p>
-            Find recipes, ingredients, or family wisdom in your cookbook.{" "}
-            <small>Demo search</small>
-          </p>
-        </div>
-        <img src="/images/demo/kitchen-still-life.png" alt="" />
-      </div>
-      <form className={styles.search} onSubmit={(e) => e.preventDefault()}>
-        <Icon name="search" />
-        <input
-          aria-label="Search demo recipes"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button aria-label="Clear" type="button" onClick={() => setQuery("")}>
-          <Icon name="close" />
-        </button>
-        <button type="submit">Search</button>
-      </form>
-      <nav className={styles.tabs}>
-        {[
-          ["all", "grid", "All Results (6)"],
-          ["recipes", "chef", "Recipes (6)"],
-          ["ingredients", "leaf", "Ingredients"],
-          ["family", "users", "Family & Contributors"],
-        ].map(([id, icon, label]) => (
-          <button
-            className={tab === id ? styles.active : ""}
-            onClick={() => setTab(id)}
-            key={id}
-          >
-            <Icon name={icon as "grid"} />
-            {label}
-          </button>
-        ))}
-      </nav>
-      <div className={styles.content}>
-        <aside>
-          <h2>
-            <Icon name="filter" /> Filters
-          </h2>
-          {[
-            ["Cuisine", ["North Indian", "South Indian", "Gujarati"]],
-            ["Meal Type", ["Dessert", "Main Course", "Snack"]],
-            [
-              "Evidence",
-              ["Contributor speech", "Visual observation", "AI inference"],
-            ],
-          ].map(([title, choices]) => (
-            <div className={styles.filter} key={String(title)}>
-              <b>
-                {title}
-                <Icon name="chevron" size={15} />
-              </b>
-              {(choices as string[]).map((choice, index) => (
-                <label key={choice}>
-                  <input type="checkbox" defaultChecked={index === 0} />
-                  {choice}
-                </label>
-              ))}
-            </div>
-          ))}
-        </aside>
-        <div className={styles.results}>
-          <div className={styles.resultHead}>
-            <span>
-              <b>6 sample recipes</b> found for “{query || "…"}”
-            </span>
-            <button>
-              Sort by: Most Relevant <Icon name="chevron" />
-            </button>
-          </div>
-          <div className={styles.grid}>
-            {results.map(([title, byline]) => (
-              <Link
-                href="/recipes/sample-gajar-halwa"
-                className={styles.card}
-                key={title}
-              >
-                <div className={styles.imageWrap}>
-                  <img
-                    src="/images/demo/halwa.png"
-                    alt="Sample halwa photography"
-                  />
-                  <span>
-                    <Icon name="play" size={13} /> Demo
-                  </span>
-                </div>
-                <h2>{title}</h2>
-                <p>✦ {byline}</p>
-                <small>Sample content · verify before saving</small>
-                <Icon name="bookmark" />
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
+  const [recipes, setRecipes] = useState<SearchRecipe[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [labels, setLabels] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const items: SearchRecipe[] = [];
+        for (let page = 1; ; page++) {
+          const result = await api<ApiSuccess<SearchRecipe[]>>(`/recipes?page=${page}&pageSize=50`);
+          items.push(...result.data);
+          if (!result.meta || items.length >= result.meta.total || !result.data.length) break;
+        }
+        if (active) setRecipes(items);
+      } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Could not load recipes."); }
+      finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
+  }, []);
+  const ingredients = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const recipe of recipes) for (const ingredient of recipe.ingredients) {
+      const key = normalize(ingredient.name);
+      if (key && !names.has(key)) names.set(key, ingredient.name);
+    }
+    return [...names.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [recipes]);
+  const availableLabels = useMemo(() => [...new Set(recipes.flatMap((recipe) => recipe.labels ?? []))].sort((a, b) => a.localeCompare(b)), [recipes]);
+  const matches = recipes.filter((recipe) => {
+    const q = normalize(query);
+    return (!q || normalize(recipe.title).includes(q) || recipe.ingredients.some((item) => normalize(item.name).includes(q)) || (recipe.labels ?? []).some((label) => normalize(label).includes(q))) && labels.every((label) => (recipe.labels ?? []).includes(label));
+  }).map((recipe) => ({ recipe, missing: recipe.ingredients.filter((item) => !selected.includes(normalize(item.name))) }));
+  return <section className={styles.page}>
+    <header className={styles.finderHeader}><h1>What can I cook?</h1><p>Find family recipes using the ingredients you have.</p></header>
+    <label className={styles.finderSearch}>Search recipes, ingredients or labels<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search your cookbook" /></label>
+    {loading ? <p role="status">Loading your recipes…</p> : error ? <p role="alert">{error}</p> : <>
+      {recipes.length === 0 ? <p>No saved recipes yet. <Link href="/preserve">Preserve a recipe</Link> to get started.</p> : <>
+      <section className={styles.finderSection}><h2>Ingredients you have</h2><p>Select what is available. Ingredients are matched by their saved names.</p><div className={styles.chips}>{ingredients.map(([key, name]) => <label key={key}><input type="checkbox" checked={selected.includes(key)} onChange={() => setSelected((old) => old.includes(key) ? old.filter((item) => item !== key) : [...old, key])} />{name}</label>)}</div>{selected.length > 0 && <button type="button" className={styles.finderClear} onClick={() => setSelected([])}>Clear ingredients</button>}</section>
+      {availableLabels.length > 0 && <section className={styles.finderSection}><h2>Filter by labels</h2><div className={styles.chips}>{availableLabels.map((label) => <label key={label}><input type="checkbox" checked={labels.includes(label)} onChange={() => setLabels((old) => old.includes(label) ? old.filter((item) => item !== label) : [...old, label])} />{label}</label>)}</div></section>}
+      <section className={styles.finderSection}><h2>{matches.length} {matches.length === 1 ? "recipe" : "recipes"}</h2><p>{selected.length ? "Recipes are ranked by the number of missing ingredients." : "Select ingredients to see what you can make."}</p><div className={styles.finderResults}>{matches.sort((a,b) => a.missing.length - b.missing.length).map(({recipe, missing}) => <article className={styles.finderCard} key={recipe.id}><img src="/images/recipe-placeholder.png" alt="" /><div><h3><Link href={`/recipes/${recipe.id}`}>{recipe.title}</Link></h3>{(recipe.labels ?? []).length > 0 && <p>{recipe.labels!.join(" · ")}</p>}{selected.length > 0 && <p>{recipe.ingredients.length === 0 ? "No ingredients listed" : missing.length === 0 ? "All listed ingredients selected" : `Missing: ${missing.map((item) => item.name).join(", ")}`}</p>}<Link href={`/recipes/${recipe.id}`}>Open recipe →</Link></div></article>)}</div>{matches.length === 0 && <p>No recipes match these filters.</p>}</section>
+      </>}
+    </>}
+  </section>;
 }

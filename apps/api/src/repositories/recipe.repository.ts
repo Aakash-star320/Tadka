@@ -8,6 +8,7 @@ import {
   type PageQuery,
   type RecipeRepository,
   type RecipeSearchQuery,
+  type RecipeListQuery,
   type RecipeVersion,
   type UpdateRecipeInput,
 } from "@tadka/contracts";
@@ -23,6 +24,7 @@ import {
   instructionObservationLinks,
   instructions,
   recipeVersions,
+  recipeLabels,
   visualObservations,
 } from "@tadka/db";
 import {
@@ -42,6 +44,7 @@ import {
 import { MissingResourceError } from "../errors.js";
 import {
   ensureOwner,
+  registerLabels,
   findOwnedAsset,
   hasChanges,
   pageOffset,
@@ -116,6 +119,7 @@ export class DrizzleRecipeRepository implements RecipeRepository {
         ...fields
       } = input;
       await this.assertReferences(tx, auth, input);
+      if (fields.labels) fields.labels = await registerLabels(tx, auth, fields.labels);
       const [row] = await tx
         .insert(recipeVersions)
         .values({ ...fields, ownerUserId: auth.userId })
@@ -139,6 +143,25 @@ export class DrizzleRecipeRepository implements RecipeRepository {
 
   public async list(auth: AuthContext, query: PageQuery) {
     return this.page(active(auth), [desc(recipeVersions.updatedAt)], query);
+  }
+
+  public async listLabels(auth: AuthContext) {
+    const rows = await this.db.select({ name: recipeLabels.name }).from(recipeLabels).where(eq(recipeLabels.ownerUserId, auth.userId)).orderBy(asc(recipeLabels.name));
+    return rows.map((row) => row.name);
+  }
+
+  public async listSummaries(auth: AuthContext, query: RecipeListQuery) {
+    const where = and(active(auth), query.source === "internet" ? eq(recipeVersions.description, "Source: Internet") : undefined,
+      query.contributorId ? eq(recipeVersions.contributorId, query.contributorId) : undefined)!;
+    const [rows, totals] = await Promise.all([
+      this.db.select({ id: recipeVersions.id, title: recipeVersions.title, description: recipeVersions.description,
+        contributorId: recipeVersions.contributorId, lifecycle: recipeVersions.lifecycle, updatedAt: recipeVersions.updatedAt, labels: recipeVersions.labels })
+        .from(recipeVersions).where(where).orderBy(desc(recipeVersions.updatedAt), asc(recipeVersions.id))
+        .limit(query.pageSize).offset(pageOffset(query)),
+      this.db.select({ value: count() }).from(recipeVersions).where(where),
+    ]);
+    return { items: rows.map((row) => ({ ...row, description: row.description ?? undefined,
+      contributorId: row.contributorId ?? undefined, updatedAt: row.updatedAt.toISOString() })), total: totals[0]!.value };
   }
 
   public async search(auth: AuthContext, query: RecipeSearchQuery) {
@@ -167,6 +190,7 @@ export class DrizzleRecipeRepository implements RecipeRepository {
 
     const matches = or(
       ilike(recipeVersions.title, pattern),
+      sql`EXISTS (SELECT 1 FROM unnest(${recipeVersions.labels}) AS recipe_label WHERE recipe_label ILIKE ${pattern})`,
       exists(
         db
           .select({ one })
@@ -230,6 +254,7 @@ export class DrizzleRecipeRepository implements RecipeRepository {
           ...fields
         } = input;
         await this.assertReferences(tx, auth, input, current);
+        if (fields.labels) fields.labels = await registerLabels(tx, auth, fields.labels);
         // Only submitted columns change; media and evidence rows are never touched.
         [row = current] = await tx
           .update(recipeVersions)
@@ -317,18 +342,17 @@ export class DrizzleRecipeRepository implements RecipeRepository {
   }
 
   private async page(where: SQL, order: SQL[], query: PageQuery) {
-    const rows = await this.db
+    const [rows, totals] = await Promise.all([this.db
       .select()
       .from(recipeVersions)
       .where(where)
       .orderBy(...order, asc(recipeVersions.id))
       .limit(query.pageSize)
-      .offset(pageOffset(query));
-    const [total] = await this.db
+      .offset(pageOffset(query)), this.db
       .select({ value: count() })
       .from(recipeVersions)
-      .where(where);
-    return { items: await this.hydrate(this.db, rows), total: total!.value };
+      .where(where)]);
+    return { items: await this.hydrate(this.db, rows), total: totals[0]!.value };
   }
 
   private async hydrate(
@@ -337,24 +361,24 @@ export class DrizzleRecipeRepository implements RecipeRepository {
   ): Promise<RecipeVersion[]> {
     if (!rows.length) return [];
     const ids = rows.map((row) => row.id);
-    // Sequential: a transaction has a single connection.
-    const ingredientRows = await db
+    // Pool-backed reads overlap; a transactional connection safely queues them.
+    const [ingredientRows, instructionRows, evidenceRows] = await Promise.all([db
       .select()
       .from(ingredients)
       .where(inArray(ingredients.recipeVersionId, ids))
-      .orderBy(asc(ingredients.position));
-    const instructionRows = await db
+      .orderBy(asc(ingredients.position)), db
       .select()
       .from(instructions)
       .where(inArray(instructions.recipeVersionId, ids))
-      .orderBy(asc(instructions.position));
+      .orderBy(asc(instructions.position)), db.select().from(evidenceItems).where(inArray(evidenceItems.recipeVersionId, ids))]);
 
     const ingredientIds = ingredientRows.map((row) => row.id);
     const instructionIds = instructionRows.map((row) => row.id);
-    const ingredientLinks = ingredientIds.length ? await db.select().from(ingredientEvidenceLinks).where(inArray(ingredientEvidenceLinks.ingredientId, ingredientIds)) : [];
-    const instructionLinks = instructionIds.length ? await db.select().from(instructionEvidenceLinks).where(inArray(instructionEvidenceLinks.instructionId, instructionIds)) : [];
-    const observationLinks = instructionIds.length ? await db.select().from(instructionObservationLinks).where(inArray(instructionObservationLinks.instructionId, instructionIds)) : [];
-    const evidenceRows = await db.select().from(evidenceItems).where(inArray(evidenceItems.recipeVersionId, ids));
+    const [ingredientLinks, instructionLinks, observationLinks] = await Promise.all([
+      ingredientIds.length ? db.select().from(ingredientEvidenceLinks).where(inArray(ingredientEvidenceLinks.ingredientId, ingredientIds)) : [],
+      instructionIds.length ? db.select().from(instructionEvidenceLinks).where(inArray(instructionEvidenceLinks.instructionId, instructionIds)) : [],
+      instructionIds.length ? db.select().from(instructionObservationLinks).where(inArray(instructionObservationLinks.instructionId, instructionIds)) : [],
+    ]);
     const observationIds = [...new Set(observationLinks.map((link) => link.observationId))];
     const observationRows = observationIds.length ? await db.select().from(visualObservations).where(inArray(visualObservations.id, observationIds)) : [];
 
@@ -364,6 +388,7 @@ export class DrizzleRecipeRepository implements RecipeRepository {
       dishFamilyId: row.dishFamilyId ?? undefined,
       contributorId: row.contributorId ?? undefined,
       title: row.title,
+      labels: row.labels,
       description: row.description ?? undefined,
       lifecycle: row.lifecycle,
       preparationDurationText: row.preparationDurationText ?? undefined,

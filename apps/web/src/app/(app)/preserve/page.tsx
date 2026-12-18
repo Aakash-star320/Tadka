@@ -2,9 +2,10 @@
 import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { ApiSuccess, ContributorDetail, UploadIntentResponse, ProcessingJobResponse } from "@tadka/contracts";
-import { createApiClient } from "../../../lib/api";
+import { clearRecipeCache, createApiClient } from "../../../lib/api";
 import { getAccessToken } from "../../../lib/cognito";
 import { Icon } from "../../../components/icon";
+import { RecipeLabels } from "../../../components/recipe-labels";
 import styles from "./page.module.css";
 const maximumBytes = 2_000_000_000;
 const api = createApiClient(getAccessToken);
@@ -35,6 +36,7 @@ export default function PreserveRecipePage() {
   const [job, setJob] = useState<ProcessingJobResponse>();
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
+  const [labels, setLabels] = useState<string[]>([]);
   const busy = stage === "uploading" || stage === "confirming" || stage === "creating_job" || stage === "processing";
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function PreserveRecipePage() {
           if (!result.meta || all.length >= result.meta.total || result.data.length === 0) break;
           page++;
         }
-        if (!cancelled) { setContributors(all); setContributor(all[0]?.id ?? ""); }
+          if (!cancelled) { setContributors(all); }
       } catch (cause) { if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not load contributors."); }
       finally { if (!cancelled) setLoadingContributors(false); }
     }
@@ -63,7 +65,7 @@ export default function PreserveRecipePage() {
     const timer = window.setInterval(async () => {
       try {
         const result = await api<ApiSuccess<ProcessingJobResponse>>(`/jobs/${jobId}`);
-        if (!cancelled) { setJob(result.data); setError(""); if (result.data.status === "candidate_ready" || result.data.status === "failed") setStage("done"); }
+        if (!cancelled) { setJob(result.data); setError(""); if (result.data.status === "candidate_ready") clearRecipeCache(); if (result.data.status === "candidate_ready" || result.data.status === "failed") setStage("done"); }
       } catch { if (!cancelled) setError("Could not refresh processing status. We’ll keep trying."); }
     }, 5000);
     return () => { cancelled = true; window.clearInterval(timer); };
@@ -80,7 +82,7 @@ export default function PreserveRecipePage() {
     finally { setCreating(false); }
   }
   async function start() {
-    if (!file || !contributor || busy) return;
+    if (!file || busy) return;
     setError("");
     try {
       let id = assetId;
@@ -93,7 +95,7 @@ export default function PreserveRecipePage() {
       setStage("confirming");
       await api<void>(`/media/${id}/complete`, { method: "POST" });
       setStage("creating_job");
-      const created = await api<ApiSuccess<ProcessingJobResponse>>(`/media/${id}/jobs`, { method: "POST", body: JSON.stringify({ contributorId: contributor }) });
+      const created = await api<ApiSuccess<ProcessingJobResponse>>(`/media/${id}/jobs`, { method: "POST", body: JSON.stringify({ ...(contributor === "internet" ? { sourceKind: "internet" } : contributor ? { contributorId: contributor } : {}), labels }) });
       setJob(created.data); setStage("processing");
     } catch (cause) { setStage("idle"); setError(cause instanceof Error ? cause.message : "Something went wrong. Please try again."); }
   }
@@ -163,7 +165,7 @@ export default function PreserveRecipePage() {
                 <div>
                   <strong>{file.name}</strong>
                   <small>
-                    {(file.size / 1_000_000).toFixed(1)} MB · {contributors.find((item) => item.id === contributor)?.displayName ?? "Choose a contributor"}
+                    {(file.size / 1_000_000).toFixed(1)} MB · {contributor === "internet" ? "Internet" : contributors.find((item) => item.id === contributor)?.displayName ?? "Source not specified"}
                   </small>
                 </div>
                 <button
@@ -194,7 +196,7 @@ export default function PreserveRecipePage() {
               <Icon name="folder" />
               {file ? "Choose Another Video" : "Choose Video"}
             </button>
-            {file && !job && <button className={styles.start} type="button" disabled={!contributor || busy || loadingContributors} onClick={() => void start()}>{busy ? "Please wait…" : assetId ? "Retry processing" : "Upload and prepare recipe"}</button>}
+            {file && !job && <button className={styles.start} type="button" disabled={busy} onClick={() => void start()}>{busy ? "Please wait…" : assetId ? "Retry processing" : "Upload and prepare recipe"}</button>}
             {(busy || job) && <div className={styles.progress} role="status" aria-live="polite">
               {stage === "uploading" ? <><strong>Uploading privately · {uploadProgress}%</strong><progress max={100} value={uploadProgress} /></> : stage === "confirming" ? "Confirming upload…" : stage === "creating_job" ? "Creating processing job…" : job && <><strong>{job.status === "candidate_ready" ? "Candidate ready for review" : job.status === "failed" ? "Processing failed" : `Processing: ${job.status.replaceAll("_", " ")}`}</strong><progress max={100} value={job.progressPercent}/><span>{job.progressPercent}%</span>{job.failureMessage && <p>{job.failureMessage}</p>}{job.recipeCandidateId && <Link className={styles.start} href={`/recipes/${job.recipeCandidateId}`}>Review candidate</Link>}</>}
             </div>}
@@ -285,8 +287,9 @@ export default function PreserveRecipePage() {
             </ol>
           </section>
           <section className={styles.contributor}>
+            <RecipeLabels value={labels} onChange={setLabels} disabled={busy || !!job} />
             <p className={styles.eyebrow}>RECIPE CONTRIBUTOR</p>
-            <h2>Who is cooking?</h2>
+            <h2>Who is cooking? (optional)</h2>
             <label htmlFor="contributor">
               Keep every family version distinct.
             </label>
@@ -296,7 +299,8 @@ export default function PreserveRecipePage() {
               disabled={busy || !!job || loadingContributors}
               onChange={(event) => setContributor(event.target.value)}
             >
-              <option value="">{loadingContributors ? "Loading contributors…" : "Select a contributor"}</option>
+              <option value="">{loadingContributors ? "Loading contributors…" : "Source not specified"}</option>
+              <option value="internet">Internet recipe</option>
               {contributors.map((person) => (
                 <option key={person.id} value={person.id}>{person.displayName}</option>
               ))}

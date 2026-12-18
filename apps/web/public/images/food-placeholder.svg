@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" role="img" aria-labelledby="title">
+  <title id="title">Recipe food placeholder</title>
+  <rect width="480" height="260" fill="#f5dfcc"/>
+  <ellipse cx="240" cy="213" rx="128" ry="16" fill="#dcb49a" opacity=".4"/>
+  <circle cx="240" cy="126" r="91" fill="#fff8f0" stroke="#e8c7ae" stroke-width="5"/>
+  <circle cx="240" cy="126" r="72" fill="#f0c99f"/>
+  <circle cx="240" cy="126" r="60" fill="#c7773c"/>
+  <path d="M193 135c17-16 29-6 43-14 16-9 28-10 51 2M200 150c13-8 24-3 35-7 19-7 32-9 44-3" fill="none" stroke="#e9a35c" stroke-width="8" stroke-linecap="round"/>
+  <g fill="#f8d79f"><circle cx="216" cy="106" r="5"/><circle cx="256" cy="104" r="6"/><circle cx="268" cy="145" r="5"/><circle cx="224" cy="153" r="4"/></g>
+  <g fill="#65834d"><path d="M228 99c-9-12-19-8-17-1 2 7 11 8 17 7z"/><path d="M231 100c3-15 14-17 17-10 2 7-7 12-14 14z"/><path d="M250 137c-7-9-15-6-13 0 2 5 8 6 13 5z"/></g>
+</svg>

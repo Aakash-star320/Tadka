@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "../lib/cognito";
 import { clearRecipeCache } from "../lib/api";
+import { endGuestMode } from "../lib/guest-mode";
 import { Botanical, Icon } from "./icon";
 import { TadkaMark } from "./tadka-mark";
 
@@ -31,8 +32,8 @@ const MAIN_NAV: NavItem[] = [
 
 const FAMILY_NAV: NavItem = {
   href: "/family",
-  label: "Family",
-  icon: "users",
+  label: "Collection",
+  icon: "folder",
 };
 
 function NavLabel({ label, short }: { label: string; short?: string }) {
@@ -50,13 +51,16 @@ function NavLabel({ label, short }: { label: string; short?: string }) {
 export function AppShell({
   children,
   active,
+  guestMode = false,
 }: {
   children: ReactNode;
   active?: string;
+  guestMode?: boolean;
 }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState(false);
+  const [searchText, setSearchText] = useState("");
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const popoverId = useId();
@@ -71,6 +75,22 @@ export function AppShell({
 
   const toggle = (next: Exclude<Panel, null>) =>
     setPanel((current) => (current === next ? null : next));
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = searchText.trim();
+    if (isAssistant) {
+      const textarea = document.getElementById("assistant-question");
+      if (textarea instanceof HTMLTextAreaElement) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+        setter?.call(textarea, value);
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        textarea.focus();
+      }
+      return;
+    }
+    router.push(`/search${value ? `?q=${encodeURIComponent(value)}` : ""}`);
+  }
 
   // Close popovers on Escape or when clicking anywhere outside them.
   useEffect(() => {
@@ -136,19 +156,6 @@ export function AppShell({
           {MAIN_NAV.map(renderNavLink)}
           <div className="nav-divider" role="separator" />
           {renderNavLink(FAMILY_NAV)}
-          <button
-            type="button"
-            className="nav-link"
-            title="Settings"
-            data-popover
-            aria-haspopup="dialog"
-            aria-expanded={panel === "menu"}
-            aria-controls={panel === "menu" ? popoverId : undefined}
-            onClick={() => toggle("menu")}
-          >
-            <Icon name="settings" />
-            <span>Settings</span>
-          </button>
         </nav>
         <Botanical className="sidebar-botanical" />
       </aside>
@@ -160,17 +167,11 @@ export function AppShell({
               <span>Tadka AI · Your Kitchen Companion</span>
             </div>
           )}
-          <Link
-            href={isAssistant ? "#assistant-question" : "/search"}
-            className="global-search"
-          >
+          <form className="global-search" role="search" onSubmit={submitSearch}>
             <Icon name="search" />
-            <span>
-              {isAssistant
-                ? "Ask Tadka AI anything about this recipe..."
-                : "Search recipes, ingredients, or family members..."}
-            </span>
-          </Link>
+            <input aria-label={isAssistant ? "Ask Tadka AI" : "Search recipes or ingredients"} value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={isAssistant ? "Ask Tadka AI anything about this recipe..." : "Search recipes or ingredients..."} />
+            <button type="submit" aria-label={isAssistant ? "Use question" : "Search"}><Icon name="arrow" /></button>
+          </form>
           <div className="topbar-actions">
             <button
               type="button"
@@ -187,7 +188,7 @@ export function AppShell({
             <button
               type="button"
               className="profile-button"
-              aria-label="Account and sign out"
+              aria-label={guestMode ? "Account and sign in" : "Account and sign out"}
               data-popover
               aria-haspopup="dialog"
               aria-expanded={panel === "menu"}
@@ -195,7 +196,7 @@ export function AppShell({
               onClick={() => toggle("menu")}
             >
               <img
-                src="/images/demo/mummy.png"
+                src="/images/person-placeholder.svg"
                 alt=""
                 width={64}
                 height={64}
@@ -235,38 +236,33 @@ export function AppShell({
             <div className="popover-head">
               <img
                 className="popover-avatar"
-                src="/images/demo/mummy.png"
+                src="/images/person-placeholder.svg"
                 alt=""
                 width={44}
                 height={44}
                 decoding="async"
               />
               <div>
-                <strong>Account</strong>
-                <span className="popover-sub">Sample cookbook</span>
+                <strong>{guestMode ? "Sign in" : "Account"}</strong>
               </div>
             </div>
-            <p>You are viewing a sample cookbook.</p>
             {signOutError && (
               <p className="popover-error" role="alert">
                 Couldn’t sign out. Check your connection and try again.
               </p>
             )}
-            <button
+            {guestMode ? <button type="button" className="popover-primary" onClick={() => { endGuestMode(); router.replace("/sign-in"); }}>Sign in</button> : <button
               type="button"
               className="popover-primary"
               onClick={handleSignOut}
               disabled={signingOut}
             >
               {signingOut ? "Signing out…" : "Sign out"}
-            </button>
+            </button>}
           </div>
         )}
 
         {children}
-        <footer className="prototype-footer">
-          Sample cookbook · Generated imagery and illustrative recipe content
-        </footer>
       </main>
     </div>
   );

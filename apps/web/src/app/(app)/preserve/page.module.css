@@ -320,14 +320,6 @@
   line-height: 1.4;
   margin: 4px 0 0;
 }
-.demo {
-  margin: 25px 0 0;
-  color: #855664;
-  font-size: 0.79rem;
-}
-.demo b {
-  color: #701536;
-}
 @media (max-width: 900px) {
   .layout {
     grid-template-columns: 1fr;

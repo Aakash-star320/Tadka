@@ -6,12 +6,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type FormEvent,
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
+import type { ApiSuccess, CollectionDetail, ContributorDetail, CreateCollectionInput, RecipeSummary } from "@tadka/contracts";
 import { Icon } from "../../../components/icon";
-import { demoCollections } from "../../../components/demo-data";
-import { SavedRecipes } from "../../../components/saved-recipes";
+import { createApiClient } from "../../../lib/api";
+import { getAccessToken } from "../../../lib/cognito";
 import styles from "./page.module.css";
 
 /* ------------------------------------------------------------------ */
@@ -22,32 +24,14 @@ type Recipe = {
   id: string;
   title: string;
   contributor: string;
-  image: string;
-  cuisine: string;
-  meal: string;
+  href: string;
+  lifecycle?: string;
 };
 
-// NOTE: `cuisine` and `meal` are placeholder metadata so the filters have
-// something to work with. Replace them with real fields once recipes have them.
-const RECIPES: readonly Recipe[] = [
-  { id: "gajar-ka-halwa", title: "Gajar ka Halwa", contributor: "Dadi", image: "/images/recipe-placeholder.png", cuisine: "North Indian", meal: "Dessert" },
-];
-
-// Every sample card opens the one sample recipe page that exists today.
-// Switch to a per-recipe path (e.g. `/recipes/sample-${recipe.id}`) once those pages exist.
-const SAMPLE_RECIPE_HREF = "/recipes/sample-gajar-halwa";
+const api = createApiClient(getAccessToken);
 
 const unique = (values: string[]) => Array.from(new Set(values));
-
-const CUISINES = ["All", ...unique(RECIPES.map((r) => r.cuisine)).sort()];
-const MEALS = ["All", ...unique(RECIPES.map((r) => r.meal)).sort()];
-const CONTRIBUTORS = unique(RECIPES.map((r) => r.contributor));
-const CONTRIBUTOR_OPTIONS = ["All", ...CONTRIBUTORS];
 const SORTS = ["Recently Added", "Name A–Z", "Name Z–A"];
-
-const SIDEBAR_COLLECTIONS = [
-  { name: "Dadi's Recipes", image: "/images/collection-placeholder.svg" },
-] as const;
 
 const TABS = [
   { id: "recipes", icon: "grid", label: "All Recipes" },
@@ -56,8 +40,6 @@ const TABS = [
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
-
-const TOAST_MS = 5000;
 
 const MONOGRAMS = [
   { bg: "#f4dbbe", fg: "#621237" },
@@ -265,84 +247,106 @@ function FilterMenu({ id, label, value, defaultValue, options, open, onOpenChang
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
-type ToastState = { id: number; message: string; undo?: () => void };
-
 export default function CookbookPage() {
+  const [savedRecipes, setSavedRecipes] = useState<RecipeSummary[]>([]);
+  const [contributors, setContributors] = useState<ContributorDetail[]>([]);
+  const [collections, setCollections] = useState<CollectionDetail[]>([]);
+  const [recipesLoading, setRecipesLoading] = useState(true);
+  const [recipesError, setRecipesError] = useState("");
   const [tab, setTab] = useState<TabId>("recipes");
   const [viewRaw, setViewRaw] = usePersistedState<string>("cookbook:view", "grid");
-  const [savedRaw, setSavedRaw] = usePersistedState<string[]>("cookbook:saved-sample-recipes", []);
   const [query, setQuery] = useState("");
-  const [cuisine, setCuisine] = useState("All");
-  const [meal, setMeal] = useState("All");
   const [contributor, setContributor] = useState("All");
   const [sort, setSort] = useState("Recently Added");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastState | null>(null);
+  const [newCollectionName, setNewCollectionName] = useState("");
+  const [collectionError, setCollectionError] = useState("");
+  const [creatingCollection, setCreatingCollection] = useState(false);
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const toastSeq = useRef(0);
 
   const view = viewRaw === "list" ? "list" : "grid";
-  const savedIds = Array.isArray(savedRaw) ? savedRaw : [];
 
   useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
+    let active = true;
+    async function loadCookbook() {
+      try {
+        async function allPages<T>(path: (page: number) => string) {
+          const all: T[] = [];
+          for (let page = 1; ; page++) {
+            const result = await api<ApiSuccess<T[]>>(path(page));
+            all.push(...result.data);
+            if (!result.meta || all.length >= result.meta.total || !result.data.length) return all;
+          }
+        }
+        const [recipes, people, savedCollections] = await Promise.all([
+          allPages<RecipeSummary>((page) => `/recipes?view=summary&page=${page}&pageSize=50`),
+          allPages<ContributorDetail>((page) => `/contributors?page=${page}&pageSize=50`),
+          allPages<CollectionDetail>((page) => `/collections?page=${page}&pageSize=50`),
+        ]);
+        if (active) { setSavedRecipes(recipes); setContributors(people); setCollections(savedCollections); }
+      } catch (cause) {
+        if (active) setRecipesError(cause instanceof Error ? cause.message : "Could not load saved recipes.");
+      } finally {
+        if (active) setRecipesLoading(false);
+      }
+    }
+    void loadCookbook();
+    return () => { active = false; };
+  }, []);
 
-  function showToast(message: string, undo?: () => void) {
-    toastSeq.current += 1;
-    setToast({ id: toastSeq.current, message, undo });
-  }
+  const allRecipes = useMemo(() => {
+    const contributorNames = new Map(contributors.map((person) => [person.id, person.displayName]));
+    const saved = savedRecipes.map((recipe): Recipe => ({
+      id: recipe.id,
+      title: recipe.title,
+      contributor: recipe.contributorId ? contributorNames.get(recipe.contributorId) ?? "Family contributor" : "You",
+      href: `/recipes/${recipe.id}`,
+      lifecycle: recipe.lifecycle,
+    }));
+    return saved;
+  }, [savedRecipes, contributors]);
 
   const filtersActive =
-    query.trim() !== "" || cuisine !== "All" || meal !== "All" || contributor !== "All";
+    query.trim() !== "" || contributor !== "All";
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = RECIPES.filter(
+    const list = allRecipes.filter(
       (recipe) =>
         (!q || recipe.title.toLowerCase().includes(q) || recipe.contributor.toLowerCase().includes(q)) &&
-        (cuisine === "All" || recipe.cuisine === cuisine) &&
-        (meal === "All" || recipe.meal === meal) &&
         (contributor === "All" || recipe.contributor === contributor),
     );
     if (sort === "Name A–Z") list.sort((a, b) => a.title.localeCompare(b.title));
     else if (sort === "Name Z–A") list.sort((a, b) => b.title.localeCompare(a.title));
     return list;
-  }, [query, cuisine, meal, contributor, sort]);
+  }, [allRecipes, query, contributor, sort]);
 
   function clearFilters() {
     setQuery("");
-    setCuisine("All");
-    setMeal("All");
     setContributor("All");
   }
 
   function showContributorRecipes(name: string) {
     setQuery("");
-    setCuisine("All");
-    setMeal("All");
     setContributor(name);
     setTab("recipes");
   }
 
-  function setSaved(id: string, saved: boolean) {
-    setSavedRaw((current) => {
-      const list = Array.isArray(current) ? current : [];
-      if (saved) return list.includes(id) ? list : [...list, id];
-      return list.filter((item) => item !== id);
-    });
-  }
-
-  function toggleSaved(recipe: Recipe) {
-    const next = !savedIds.includes(recipe.id);
-    setSaved(recipe.id, next);
-    showToast(
-      next ? `Saved ${recipe.title}` : `Removed ${recipe.title} from saved`,
-      () => setSaved(recipe.id, !next),
-    );
+  async function addCollection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = newCollectionName.trim();
+    if (!name || creatingCollection) return;
+    setCreatingCollection(true);
+    setCollectionError("");
+    try {
+      const input: CreateCollectionInput = { name };
+      const response = await api<ApiSuccess<CollectionDetail>>("/collections", { method: "POST", body: JSON.stringify(input) });
+      setCollections((current) => [response.data, ...current]);
+      setNewCollectionName("");
+    } catch (cause) {
+      setCollectionError(cause instanceof Error ? cause.message : "Could not create collection.");
+    } finally { setCreatingCollection(false); }
   }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -359,9 +363,7 @@ export default function CookbookPage() {
   }
 
   const menus = [
-    { id: "cuisine", label: "Cuisine", value: cuisine, options: CUISINES, defaultValue: "All", set: setCuisine },
-    { id: "meal", label: "Meal", value: meal, options: MEALS, defaultValue: "All", set: setMeal },
-    { id: "contributor", label: "Contributor", value: contributor, options: CONTRIBUTOR_OPTIONS, defaultValue: "All", set: setContributor },
+    { id: "contributor", label: "Contributor", value: contributor, options: ["All", ...unique(allRecipes.map((recipe) => recipe.contributor)).sort()], defaultValue: "All", set: setContributor },
     { id: "sort", label: "Sort", value: sort, options: SORTS, defaultValue: "Recently Added", set: setSort },
   ];
 
@@ -370,15 +372,10 @@ export default function CookbookPage() {
       <div className={styles.banner}>
         <div>
           <h1 id="cookbook-title">My Cookbook</h1>
-          <p>
-            All your family recipes, organized your way.{" "}
-            <small>Sample archive</small>
-          </p>
+          <p>All your family recipes, organized your way.</p>
         </div>
         <img src="/images/demo/kitchen-still-life.png" alt="" decoding="async" />
       </div>
-
-      <SavedRecipes />
 
       <div className={styles.headingRow}>
         <div className={styles.tabs} role="tablist" aria-label="Cookbook views" onKeyDown={onTabKeyDown}>
@@ -401,7 +398,7 @@ export default function CookbookPage() {
               >
                 <Icon name={item.icon} size={23} />
                 <span>{item.label}</span>
-                {item.id === "recipes" && <span className={styles.count}>{RECIPES.length}</span>}
+                {item.id === "recipes" && <span className={styles.count}>{allRecipes.length}</span>}
               </button>
             );
           })}
@@ -464,8 +461,8 @@ export default function CookbookPage() {
           <div className={styles.results} aria-live="polite">
             <span>
               {filtersActive
-                ? `Showing ${visible.length} of ${RECIPES.length} recipes`
-                : `${RECIPES.length} recipes`}
+                ? `Showing ${visible.length} of ${allRecipes.length} recipes`
+                : `${allRecipes.length} recipes`}
             </span>
             {filtersActive && (
               <button type="button" className={styles.clear} onClick={clearFilters}>
@@ -485,26 +482,20 @@ export default function CookbookPage() {
           aria-labelledby={`cookbook-tab-${tab}`}
         >
           {tab === "recipes" &&
-            (visible.length === 0 ? (
+            (recipesLoading ? <p role="status">Loading your recipes…</p> : recipesError ? <p role="alert">{recipesError}</p> : visible.length === 0 ? (
               <div className={styles.empty}>
-                <h2>No recipes match</h2>
-                <p>Try a different search, or clear your filters to see everything.</p>
-                <button type="button" onClick={clearFilters}>
-                  Clear filters
-                </button>
+                <h2>{allRecipes.length === 0 ? "No saved recipes yet" : "No recipes match"}</h2>
+                <p>{allRecipes.length === 0 ? "Preserve a recipe to start building your cookbook." : "Try a different search, or clear your filters to see everything."}</p>
+                {allRecipes.length === 0 ? <Link className={styles.outline} href="/preserve">Preserve a Recipe <Icon name="arrow" /></Link> : <button type="button" onClick={clearFilters}>Clear filters</button>}
               </div>
             ) : (
               <div className={`${styles.grid} ${view === "list" ? styles.list : ""}`}>
-                {visible.map((recipe) => {
-                  const saved = savedIds.includes(recipe.id);
-                  return (
+                {visible.map((recipe) => (
                     <article className={styles.card} key={recipe.id}>
-                      <div className={styles.thumb}>
-                        <img src={recipe.image} alt="" loading="lazy" decoding="async" />
-                      </div>
+                      <div className={styles.thumb}><img src="/images/recipe-placeholder.png" alt="" loading="lazy" decoding="async" /></div>
                       <div className={styles.cardBody}>
                         <h2>
-                          <Link href={SAMPLE_RECIPE_HREF} className={styles.stretch}>
+                          <Link href={recipe.href} className={styles.stretch}>
                             {recipe.title}
                           </Link>
                         </h2>
@@ -512,45 +503,37 @@ export default function CookbookPage() {
                           <span className={styles.avatar} aria-hidden="true">
                             {initialOf(recipe.contributor)}
                           </span>
-                          {`${recipe.contributor}'s recipe`}
+                          {recipe.contributor}
                         </p>
-                        <small>Sample content · reviewed details pending</small>
+                        <small>{recipe.lifecycle?.replaceAll("_", " ") ?? "Saved recipe"}</small>
                       </div>
-                      <button
-                        type="button"
-                        className={`${styles.save} ${saved ? styles.saved : ""}`}
-                        aria-label={`Save ${recipe.title}`}
-                        aria-pressed={saved}
-                        onClick={() => toggleSaved(recipe)}
-                      >
-                        <Icon name="bookmark" />
-                      </button>
                     </article>
-                  );
-                })}
+                ))}
               </div>
             ))}
 
           {tab === "collections" && (
-            <div className={styles.grid}>
-              {demoCollections.map((collection) => (
-                <Link className={styles.card} href="/cookbook" key={collection.title}>
-                  <div className={styles.thumb}>
-                    <img src={collection.image} alt={collection.title} loading="lazy" decoding="async" />
-                  </div>
-                  <div className={styles.cardBody}>
-                    <h2>{collection.title}</h2>
-                    <p>{collection.count} sample recipe</p>
-                  </div>
-                </Link>
+            <>
+              <form className={styles.toolbar} onSubmit={(event) => void addCollection(event)} aria-label="Create a collection">
+                <input className={styles.search} aria-label="Collection name" maxLength={160} value={newCollectionName} onChange={(event) => setNewCollectionName(event.target.value)} placeholder="Name a collection" required />
+                <button className={styles.primary} type="submit" disabled={creatingCollection || !newCollectionName.trim()}>{creatingCollection ? "Creating…" : "Create collection"}</button>
+              </form>
+              {collectionError && <p role="alert">{collectionError}</p>}
+              {collections.length === 0 ? <div className={styles.empty}><h2>No collections yet</h2><p>Create a collection to group recipes your way.</p></div> : <div className={styles.grid}>
+              {collections.map((collection) => (
+                <article className={styles.card} key={collection.id}>
+                  <div className={styles.thumb}><img src="/images/collection-placeholder.svg" alt="" loading="lazy" decoding="async" /></div>
+                  <div className={styles.cardBody}><h2>{collection.name}</h2><p>{collection.description ?? "Recipe collection"}</p></div>
+                </article>
               ))}
-            </div>
+              </div>}
+            </>
           )}
 
           {tab === "contributors" && (
-            <div className={styles.grid}>
-              {CONTRIBUTORS.map((name) => {
-                const count = RECIPES.filter((recipe) => recipe.contributor === name).length;
+            allRecipes.length === 0 ? <div className={styles.empty}><h2>No contributors yet</h2><p>Contributors will appear here when you save recipes from them.</p></div> : <div className={styles.grid}>
+              {unique(allRecipes.map((recipe) => recipe.contributor)).map((name) => {
+                const count = allRecipes.filter((recipe) => recipe.contributor === name).length;
                 const tone = monogramFor(name);
                 return (
                   <button
@@ -558,7 +541,7 @@ export default function CookbookPage() {
                     className={styles.person}
                     key={name}
                     onClick={() => showContributorRecipes(name)}
-                    aria-label={`View ${count} sample ${count === 1 ? "recipe" : "recipes"} by ${name}`}
+                    aria-label={`View ${count} ${count === 1 ? "recipe" : "recipes"} by ${name}`}
                   >
                     <span className={styles.personAvatar} style={{ background: tone.bg, color: tone.fg }} aria-hidden="true">
                       {initialOf(name)}
@@ -566,7 +549,7 @@ export default function CookbookPage() {
                     <span className={styles.personText}>
                       <b>{name}</b>
                       <small>
-                        {count} sample {count === 1 ? "recipe" : "recipes"}
+                        {count} {count === 1 ? "recipe" : "recipes"}
                       </small>
                     </span>
                     <span className={styles.personArrow} aria-hidden="true">
@@ -582,55 +565,6 @@ export default function CookbookPage() {
           )}
         </div>
 
-        <aside className={styles.collections} aria-label="Your collections">
-          <h2>
-            <span>
-              <Icon name="folder" /> Your Collections
-            </span>
-            <button
-              type="button"
-              aria-label="New collection"
-              onClick={() => showToast("Creating collections isn’t available yet.")}
-            >
-              <Icon name="plus" />
-            </button>
-          </h2>
-          {SIDEBAR_COLLECTIONS.map((item) => (
-            <button type="button" className={styles.collection} key={item.name} onClick={() => setTab("collections")}>
-              <img src={item.image} alt="" loading="lazy" decoding="async" />
-              <span className={styles.collectionText}>
-                <b>{item.name}</b>
-                <small>Sample collection</small>
-              </span>
-              <span className={styles.collectionArrow} aria-hidden="true">
-                <Icon name="arrow" size={18} />
-              </span>
-            </button>
-          ))}
-          <button type="button" className={styles.outline} onClick={() => setTab("collections")}>
-            View All Collections <Icon name="arrow" />
-          </button>
-        </aside>
-      </div>
-
-      <div className={styles.toastRegion} role="status" aria-live="polite">
-        {toast && (
-          <div className={styles.toast} key={toast.id}>
-            <span>{toast.message}</span>
-            {toast.undo && (
-              <button
-                type="button"
-                className={styles.toastAction}
-                onClick={() => {
-                  toast.undo?.();
-                  setToast(null);
-                }}
-              >
-                Undo
-              </button>
-            )}
-          </div>
-        )}
       </div>
     </section>
   );

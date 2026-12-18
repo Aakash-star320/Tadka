@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ApiSuccess, ContributorDetail, UploadIntentResponse, ProcessingJobResponse } from "@tadka/contracts";
 import { clearRecipeCache, createApiClient } from "../../../lib/api";
 import { getAccessToken } from "../../../lib/cognito";
+import { isGuestMode } from "../../../lib/guest-mode";
 import { Icon } from "../../../components/icon";
 import { RecipeLabels } from "../../../components/recipe-labels";
 import styles from "./page.module.css";
@@ -85,6 +86,17 @@ export default function PreserveRecipePage() {
     if (!file || busy) return;
     setError("");
     try {
+      if (isGuestMode()) {
+        setStage("creating_job");
+        setUploadProgress(100);
+        const created = await api<ApiSuccess<ProcessingJobResponse>>("/guest/recipes", {
+          method: "POST",
+          body: JSON.stringify({ filename: file.name, ...(contributor && contributor !== "internet" ? { contributorId: contributor } : {}), ...(contributor === "internet" ? { sourceKind: "internet" } : {}), labels }),
+        });
+        setJob(created.data);
+        setStage("done");
+        return;
+      }
       let id = assetId;
       if (!id) {
         setStage("uploading"); setUploadProgress(0);
@@ -128,10 +140,7 @@ export default function PreserveRecipePage() {
           <h1>Preserve a Recipe</h1>
           <p>Turn a cooking video into a clear, step-by-step family recipe.</p>
         </div>
-        <img
-          src="/images/demo/kitchen-still-life.png"
-          alt="Decorative brass kitchen vessels"
-        />
+        <img src="/images/demo/kitchen-still-life.png" alt="Decorative brass kitchen vessels" />
       </header>
       <ol className={styles.stepper} aria-label="Preservation progress">
         <li className={styles.active}>
@@ -343,7 +352,6 @@ export default function PreserveRecipePage() {
           </section>
         </aside>
       </div>
-      <p className={styles.demo}>Development processing may produce an empty placeholder without transcribing the video. Your recipe remains a candidate until you explicitly approve it.</p>
     </section>
   );
 }

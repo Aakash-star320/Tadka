@@ -15,13 +15,6 @@ import { getAccessToken } from "../../../lib/cognito";
 import { Icon } from "../../../components/icon";
 import styles from "./page.module.css";
 
-const SAMPLE_MEMBERS = [
-  { name: "Dadi", bio: "Traditional recipes and kitchen wisdom.", image: "family-portrait" },
-  { name: "Mummy", bio: "Everyday meals made extra special.", image: "mummy" },
-  { name: "Papa", bio: "Festive dishes and family favourites.", image: "papa" },
-  { name: "Nani", bio: "Recipes with the taste of childhood.", image: "nani" },
-] as const;
-
 const TABS = [
   { id: "all", icon: "users", label: "All Members" },
   { id: "contributors", icon: "chef", label: "Contributors" },
@@ -187,7 +180,7 @@ export default function FamilyPage() {
     }
   }
 
-  const memberCount = SAMPLE_MEMBERS.length + contributors.length;
+  const memberCount = contributors.length;
   const trimmedLength = newName.length;
 
   return (
@@ -196,8 +189,7 @@ export default function FamilyPage() {
         <div>
           <h1 id="family-title">Our Family Cookbook</h1>
           <p>
-            The people, stories, and recipes that make our cookbook special.{" "}
-            <small>Sample archive</small>
+            The people, stories, and recipes that make our cookbook special.
           </p>
         </div>
         <img src="/images/demo/kitchen-still-life.png" alt="" decoding="async" />
@@ -325,34 +317,6 @@ export default function FamilyPage() {
         ) : (
           <>
             <div className={styles.cards}>
-              {SAMPLE_MEMBERS.map((member) => (
-                <article className={styles.item} key={member.name}>
-                  <Link
-                    href={`/family/sample-${member.name.toLowerCase()}`}
-                    className={styles.card}
-                    aria-label={`View ${member.name}’s sample recipes`}
-                  >
-                    <div className={styles.media}>
-                      <img
-                        src={`/images/demo/${member.image}.png`}
-                        alt="Generated sample contributor portrait"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
-                    <h2>{member.name}</h2>
-                    <small>Sample contributor</small>
-                    <p>{member.bio}</p>
-                    <span className={styles.cta}>
-                      View Recipes
-                      <span className={styles.arrow}>
-                        <Icon name="arrow" />
-                      </span>
-                    </span>
-                  </Link>
-                </article>
-              ))}
-
               {contributors.map((person) => {
                 const tone = monogramFor(person.displayName);
                 return (
@@ -395,14 +359,7 @@ export default function FamilyPage() {
               {tab === "all" && (
                 <article className={styles.item}>
                   <Link href="/family/internet" className={styles.card}>
-                    <div className={styles.media}>
-                      <img
-                        src="/images/collection-placeholder.svg"
-                        alt="Recipe collection placeholder"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
+                    <div className={styles.media}><img src="/images/collection-placeholder.svg" alt="" loading="lazy" decoding="async" /></div>
                     <h2>Internet</h2>
                     <small>Recipe source</small>
                     <p>Recipes you’ve saved from the internet, together in one place.</p>
@@ -414,6 +371,13 @@ export default function FamilyPage() {
                     </span>
                   </Link>
                 </article>
+              )}
+
+              {status === "ready" && contributors.length === 0 && tab !== "all" && (
+                <div className={styles.empty}>
+                  <h2>No family members yet</h2>
+                  <p>Add a family member to keep their recipes together.</p>
+                </div>
               )}
 
               {!adding && (

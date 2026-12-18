@@ -28,5 +28,8 @@
 .actions { margin-top: 30px; text-align: center; font-size: 19px; }
 .actions p { margin: 0 0 14px; }.actions button { border: 0; padding: 0; background: transparent; color: #500d29; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .actions .secondary { color: #805a63; font-size: 14px; font-weight: 400; }
+.guestLink { display:block; width:max-content; margin:26px auto 0; padding:13px 24px; border:1px solid #8f5a68; border-radius:999px; color:#500d29; font-weight:700; text-decoration:none; transition:background .2s ease,transform .2s ease; }
+.guestLink:hover { background:#f5e3d6; transform:translateY(-1px); }
+@media (prefers-reduced-motion: reduce) { .guestLink { transition:none; } }
 @media (max-width: 800px) { :global(body) > .page { grid-template-columns: 1fr; }.story { min-height: 290px; height: 36vh; }.storyCopy { bottom: 25px; }.storyCopy h2 { font-size: 36px; }.storyCopy p { font-size: 18px; }.panel { padding: 36px 24px 55px; }.heading { margin: 30px 0 28px; }.heading p { font-size: 20px; }.brand { font-size: 40px; }.mark { width: 48px; height: 48px; } }
 @media (prefers-reduced-motion: reduce) { .submit { transition: none; } }

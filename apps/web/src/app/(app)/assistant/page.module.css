@@ -85,8 +85,8 @@
 .sidePanel > h2 { margin: 0 0 2px; font: 700 19px Arial, sans-serif; color:#321d24; }
 .recipeCard, .guidanceCard { overflow: hidden; border: 1px solid #ecd6c5; border-radius: 17px; background: #fffaf3; }
 .recipeHero { position:relative; display:flex; min-height:116px; align-items:center; overflow:hidden; padding:16px; color:#fff8f2; background:linear-gradient(110deg,#641638,#8e4150); }
-.recipeHero::after { position:absolute; inset:0; content:""; background:linear-gradient(90deg,#57142f 0%,#57142fd9 42%,#57142f0a 100%); pointer-events:none; }
 .recipeHero img { position:absolute; inset:0 0 0 auto; width:67%; height:100%; object-fit:cover; }
+.recipeHero::after { position:absolute; inset:0; content:""; background:linear-gradient(90deg,#57142f 0%,#57142fd9 42%,#57142f0a 100%); pointer-events:none; }
 .recipeHero > div { position:relative; z-index:1; display:grid; gap:7px; max-width:73%; }
 .recipeHero span { color:#f5d3aa; font-size:10px; font-weight:700; letter-spacing:.7px; }
 .recipeHero strong { font:700 17px/1.2 Arial,sans-serif; }

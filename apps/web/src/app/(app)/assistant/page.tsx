@@ -6,6 +6,7 @@ import type { ApiSuccess, AssistantAnswer, RecipeSummary } from "@tadka/contract
 import { Icon } from "../../../components/icon";
 import { createApiClient } from "../../../lib/api";
 import { getAccessToken } from "../../../lib/cognito";
+import { isGuestMode } from "../../../lib/guest-mode";
 import styles from "./page.module.css";
 
 const api = createApiClient(getAccessToken);
@@ -16,6 +17,16 @@ const suggestedQuestions = [
 ];
 
 type ChatMessage = { question: string; answer: AssistantAnswer };
+type BrowserSpeechResult = Event & { results: ArrayLike<ArrayLike<{ transcript: string }>> };
+type BrowserSpeechRecognition = {
+  lang: string;
+  onresult: ((event: BrowserSpeechResult) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
 
 function formatTime(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -60,6 +71,28 @@ export default function AssistantPage() {
   async function recordQuestion() {
     if (recording) { stopRecording.current?.(); return; }
     setError("");
+    if (isGuestMode()) {
+      const speechWindow = window as Window & { SpeechRecognition?: BrowserSpeechRecognitionConstructor; webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor };
+      const SpeechRecognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+      if (!SpeechRecognition) { setError("Voice input is unavailable in this browser. Type your question instead."); return; }
+      try {
+        const recognition = new SpeechRecognition();
+        recognition.lang = "hi-IN";
+        recognition.onresult = (event) => {
+          const transcript = event.results[0]?.[0]?.transcript.trim() ?? "";
+          if (!transcript) { setError("No speech was detected. Please try again."); return; }
+          setDraft(transcript);
+          setTranscribing(true);
+          void submitQuestion(transcript, selectedRecipeId).finally(() => setTranscribing(false));
+        };
+        recognition.onerror = () => setError("Could not recognize speech. Check microphone permissions and try again.");
+        recognition.onend = () => { setRecording(false); stopRecording.current = null; };
+        stopRecording.current = () => recognition.stop();
+        setRecording(true);
+        recognition.start();
+      } catch { setRecording(false); setError("Could not start voice input. Check microphone permissions and try again."); }
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: microphoneId ? { deviceId: { exact: microphoneId } } : true });
       const devices = await navigator.mediaDevices.enumerateDevices();
@@ -118,6 +151,11 @@ export default function AssistantPage() {
 
   async function speak(text: string, recipeId: string) {
     try {
+      if (isGuestMode()) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+        return;
+      }
       const response = await api<ApiSuccess<{ audio: string }>>(`/recipes/${encodeURIComponent(recipeId)}/assistant`, {
         method: "POST", body: JSON.stringify({ voiceAction: "synthesize", text }),
       });

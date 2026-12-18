@@ -1,7 +1,9 @@
+import { ApiRequestError } from "./api-error";
+import { guestPreviewApi } from "./guest-preview-api";
+import { isGuestMode } from "./guest-mode";
+
 export type AccessTokenProvider = () => Promise<string | null>;
-export class ApiRequestError extends Error {
-  constructor(public readonly status: number, message: string) { super(message); }
-}
+export { ApiRequestError } from "./api-error";
 
 // Short-lived in-memory recipe cache, isolated by the current access token.
 // In-flight reads are invalidated on writes so they cannot repopulate stale data.
@@ -12,13 +14,14 @@ const cacheMs = 30_000;
 export function clearRecipeCache() { generation++; recipeCache.clear(); pending.clear(); }
 
 /**
- * The browser never receives AWS credentials. This client only forwards a
- * managed-auth bearer token to Express, which authorizes every operation.
+ * Account data uses the managed-auth Express API. Guest preview requests are
+ * isolated in browser storage and never reach that API.
  */
 export function createApiClient(accessTokenProvider: AccessTokenProvider) {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001/api";
 
   return async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+    if (isGuestMode()) return guestPreviewApi<T>(path, init);
     const token = await accessTokenProvider();
     const method = (init.method ?? "GET").toUpperCase();
     const cacheable = method === "GET" && !!token && (path.startsWith("/recipes?view=summary") || /^\/recipes\/[0-9a-f-]{36}$/i.test(path));

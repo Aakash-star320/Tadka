@@ -18,23 +18,28 @@ Failure:
 
 Error codes are stable machine-readable identifiers. Production responses never expose stack traces, SQL, storage keys, or secrets.
 
-## Confirmed route surface
+## Implemented route surface
 
-| Method | Route | Owner |
+| Method | Route | Access |
 |---|---|---|
-| POST | `/recipes` | teammate after foundation |
-| GET | `/recipes` | teammate after foundation |
-| GET | `/recipes/search?q=` | teammate after foundation |
-| GET | `/recipes/:recipeId` | teammate after foundation |
-| PUT | `/recipes/:recipeId` | teammate after foundation |
-| DELETE | `/recipes/:recipeId` | teammate after foundation |
-| POST | `/recipes/:recipeId/assistant` | owner-scoped recipe-video question |
-| POST/GET | `/collections` | teammate after foundation |
-| GET/PUT/DELETE | `/collections/:id` | teammate after foundation |
-| POST | `/collections/:id/recipes` | teammate after foundation |
-| DELETE | `/collections/:id/recipes/:recipeId` | teammate after foundation |
-| POST/GET | `/contributors` | teammate after foundation |
-| GET/PUT/DELETE | `/contributors/:id` | teammate after foundation |
+| GET | `/health` | Public health check |
+| POST | `/recipes` | Authenticated, owner-scoped |
+| GET | `/recipes` | Authenticated, owner-scoped |
+| GET | `/recipes/search?q=` | Authenticated, owner-scoped |
+| GET/PUT/DELETE | `/recipes/:recipeId` | Authenticated, owner-scoped |
+| POST | `/recipes/:recipeId/assistant` | Authenticated, owner-scoped question or voice action |
+| POST | `/recipes/:recipeId/steps/:stepId/clip` | Authenticated, owner-scoped clip request |
+| POST/GET | `/collections` | Authenticated, owner-scoped |
+| GET/PUT/DELETE | `/collections/:id` | Authenticated, owner-scoped |
+| POST | `/collections/:id/recipes` | Authenticated, owner-scoped |
+| DELETE | `/collections/:id/recipes/:recipeId` | Authenticated, owner-scoped |
+| POST/GET | `/contributors` | Authenticated, owner-scoped |
+| GET/PUT/DELETE | `/contributors/:id` | Authenticated, owner-scoped |
+| POST | `/media/upload-intents` | Authenticated, owner-scoped |
+| POST | `/media/:assetId/complete` | Authenticated, owner-scoped |
+| POST | `/media/:assetId/jobs` | Authenticated, owner-scoped |
+| GET | `/jobs/:jobId` | Authenticated, owner-scoped |
+| GET | `/step-clips/play/:token` | Short-lived bearer token; no Cognito token |
 
 `/recipes/search` must be registered before `/recipes/:recipeId`.
 
@@ -53,12 +58,12 @@ Error codes are stable machine-readable identifiers. Production responses never 
 - Ingredient, quantity, suggestion, and instruction evidence IDs must identify evidence belonging to that recipe. Visual observation IDs must belong to its original video. Links are additive: omitting links or sending an empty list does not remove existing associations. Evidence records must exist before they can be linked, so links cannot accompany creation of a new recipe.
 - An AI suggestion with evidence cannot yet be replaced; this prevents its evidence from being attributed to a different suggestion. Users can edit the displayed quantity independently.
 - A future route for reordering steps must submit the entire ordered ID sequence and execute atomically. It is not implicitly approved merely because instruction management is required.
-- Upload/job/clip/assistant routes remain primary-developer-owned and will be added through a separate approved OpenAPI section.
+- `GET /step-clips/play/:token` is the only media playback route without Cognito authentication. Its short-lived opaque token is a bearer capability; playback responses are private and non-cacheable.
+
+## Recipe assistant context and sources
+
+The assistant service loads the selected recipe under the authenticated owner and supplies its ingredient records (including contributor quantities and separate AI suggestions), ordered instructions, and evidence records to the configured text provider for each question. The provider either answers from this context with source references or requests focused video checks. The response can cite saved recipe fields, contributor speech, and visual observations. The backend validates every referenced recipe/evidence ID and limits visual checks to three.
 
 ## HTTP status convention
-
-### Recipe assistant context and sources
-
-The assistant service loads the selected recipe under the authenticated owner and supplies its ingredient records (including contributor quantities and separate AI suggestions), ordered instructions, and evidence records to Gemini for each question. Gemini either answers from this context with source references or requests focused video checks. The response can cite saved recipe fields, contributor speech, and visual observations. The backend validates every referenced recipe/evidence ID and limits visual checks to three.
 
 `200` successful read/update, `201` created, `204` successful deletion, `401` unauthenticated, `403` authenticated but disallowed, `404` not found in the caller's scope, `409` conflict, `422` validation error, `500` internal error.

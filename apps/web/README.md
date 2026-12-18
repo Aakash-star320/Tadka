@@ -1,9 +1,25 @@
-# `@tadka/web`
+# Tadka web app
 
-Next.js client application. It consumes only documented HTTP contracts and never receives S3 credentials, internal processing payloads, or provider secrets.
+The Next.js app is the interface for Tadka’s family cookbook. It supports guest browsing, account sign-in, recipe preservation and review, collections, contributors, ingredient-based recipe discovery, and the Tadka assistant.
 
-## Phase 1 shell
+## Run locally
 
-The app uses Amazon Cognito through AWS Amplify for email/password sign-in, session-guarded dashboard access, sign-out, and API bearer-token retrieval.
+From the repository root:
 
-Run with `corepack pnpm --filter @tadka/web dev` after installing workspace dependencies.
+```bash
+corepack pnpm install
+corepack pnpm --filter @tadka/web dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Choose **Try without login** to browse sample cookbook content without signing in. Guest changes stay in browser storage and remain separate from account data.
+
+To use account-backed features, copy `.env.example` to `.env.local` in this directory and configure the Cognito and API values. The Express API must be running and configured separately; see the root README and `apps/api/README.md`.
+
+## Checks
+
+```bash
+corepack pnpm --filter @tadka/web typecheck
+corepack pnpm --filter @tadka/web build
+```
+
+The web app consumes the documented API contracts. It must not contain provider secrets or access private storage directly.

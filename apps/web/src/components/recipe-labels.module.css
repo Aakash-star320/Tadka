@@ -1,0 +1,13 @@
+.fieldset { min-width: 0; border: 0; padding: 0; margin: 0 0 20px; color: #48132e; }
+.fieldset legend { padding: 0; font-size: 1rem; font-weight: 700; }
+.fieldset .hint { margin: 7px 0 12px; color: #795765; font-size: .82rem; line-height: 1.4; }
+.choices { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.choice { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid #e3c8b8; border-radius: 999px; background: #fffaf5; color: #5a2740; font-size: .82rem; cursor: pointer; }
+.choice:has(input:checked) { background: #f3d8ca; border-color: #a55764; }
+.choice input { margin: 0; accent-color: #7d2344; }
+.addRow { display: flex; gap: 8px; min-width: 0; }
+.addRow input { flex: 1; min-width: 0; width: 100%; border: 1px solid #ddbca9; border-radius: 9px; background: #fffaf5; color: #48132e; font: inherit; font-size: .88rem; padding: 11px 12px; }
+.addRow button { flex: none; border: 1px solid #6e1739; border-radius: 9px; padding: 10px 14px; background: #6e1739; color: #fffaf5; font: inherit; font-size: .84rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.addRow input:focus-visible, .addRow button:focus-visible, .choice:has(input:focus-visible) { outline: 3px solid #d99a74; outline-offset: 2px; }
+.fieldset .error { color: #a02b37; font-size: .82rem; margin: 8px 0 0; }
+.fieldset:disabled { opacity: .65; }

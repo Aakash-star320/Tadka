@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { ApiSuccess } from "@tadka/contracts";
 import { createApiClient } from "../lib/api";
 import { getAccessToken } from "../lib/cognito";
+import styles from "./recipe-labels.module.css";
 
 const api = createApiClient(getAccessToken);
 export function RecipeLabels({ value, onChange, disabled = false }: { value: string[]; onChange: (labels: string[]) => void; disabled?: boolean }) {
@@ -20,5 +21,11 @@ export function RecipeLabels({ value, onChange, disabled = false }: { value: str
     if (!value.includes(selected)) onChange([...value, selected]);
     setDraft(""); setError("");
   }
-  return <fieldset disabled={disabled} style={{ border: 0, padding: 0, margin: "16px 0" }}><legend><strong>Recipe labels</strong></legend><p>Choose labels to find this recipe later. New labels are saved with the recipe.</p><div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{choices.map((label) => <label key={label} style={{ display: "inline-flex", gap: "5px", alignItems: "center" }}><input type="checkbox" checked={value.includes(label)} disabled={!value.includes(label) && value.length >= 20} onChange={() => onChange(value.includes(label) ? value.filter((item) => item !== label) : [...value, label])} />{label}</label>)}</div><div style={{ display: "flex", gap: "8px", marginTop: "10px" }}><input aria-label="New recipe label" maxLength={80} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="e.g. South Indian" /><button type="button" onClick={add}>Add label</button></div>{error && <p role="alert">{error}</p>}</fieldset>;
+  return <fieldset className={styles.fieldset} disabled={disabled}>
+    <legend>Recipe labels</legend>
+    <p className={styles.hint}>Add labels to find this recipe later.</p>
+    {choices.length > 0 && <div className={styles.choices}>{choices.map((label) => <label key={label} className={styles.choice}><input type="checkbox" checked={value.includes(label)} disabled={!value.includes(label) && value.length >= 20} onChange={() => onChange(value.includes(label) ? value.filter((item) => item !== label) : [...value, label])} /><span>{label}</span></label>)}</div>}
+    <div className={styles.addRow}><input aria-label="New recipe label" maxLength={80} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} placeholder="e.g. South Indian" /><button type="button" onClick={add}>Add label</button></div>
+    {error && <p className={styles.error} role="alert">{error}</p>}
+  </fieldset>;
 }

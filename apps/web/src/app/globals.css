@@ -717,7 +717,9 @@ body > main {
     padding: 20px 18px 90px;
   }
   .global-search {
-    width: 80%;
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
     height: 43px;
     font-size: 12px;
     padding-inline: 12px;
@@ -729,7 +731,9 @@ body > main {
   }
   .topbar-actions {
     gap: 9px;
+    flex: 0 0 auto;
   }
+  .topbar { gap: 10px; min-width: 0; }
   .notification-button {
     display: none;
   }

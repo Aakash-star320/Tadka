@@ -1,0 +1,9 @@
+.agent/
+.agents/
+.claude/
+.codex/
+.cursor/
+.devin/
+.gemini/
+output/
+signin-check.png

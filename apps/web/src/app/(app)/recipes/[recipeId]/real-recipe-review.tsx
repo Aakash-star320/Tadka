@@ -16,12 +16,6 @@ function labelSource(source: string) {
   return ({ contributor_speech: "Contributor speech", visual_observation: "Visual observation", ai_inference: "AI inference", user_edit: "Your edit", general_cooking_advice: "General advice" } as Record<string, string>)[source] ?? source;
 }
 
-function formatTimestamp(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const remainder = (seconds % 60).toFixed(1).padStart(4, "0");
-  return `${minutes}:${remainder}`;
-}
-
 function plural(count: number, word: string) {
   return `${count} ${count === 1 ? word : `${word}s`}`;
 }
@@ -60,7 +54,6 @@ function StepVideo({ recipeId, step, recipe }: { recipeId: string; step: Instruc
   }
 
   return <div className={styles.stepVideo}>
-    {moment && <small>{moment.source === "speech" ? "Contributor speech" : "Source"}: {formatTimestamp(moment.timestamp.startSeconds)}–{formatTimestamp(moment.timestamp.endSeconds)} ({moment.timestamp.certainty}){moment.source === "speech" ? " · May not show the action" : ""}</small>}
     {available ? <button type="button" className={styles.watchStep} disabled={loading} aria-expanded={visible} onClick={() => void watch()}>{loading ? "Preparing video…" : visible ? "Hide video moment" : playbackUrl ? "Show video moment" : "Watch video moment"}</button> : <small>Video moment unavailable</small>}
     {error && <p className={styles.stepVideoError} role="alert">{error}</p>}
     {visible && playbackUrl && <video className={styles.stepPlayer} controls playsInline src={playbackUrl} aria-label="Video moment for this recipe step" onError={() => { setPlaybackUrl(""); setVisible(false); setError("Could not play the video moment. Please try again."); }} />}

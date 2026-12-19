@@ -1,0 +1,13 @@
+{
+  "name": "tadka",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm exec adapter-nextjs",
+    "output_directory": ".amplify",
+    "root_directory": "apps/web"
+  }
+}

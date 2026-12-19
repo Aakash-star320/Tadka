@@ -207,7 +207,7 @@ export default function PreserveRecipePage() {
             </button>
             {file && !job && <button className={styles.start} type="button" disabled={busy} onClick={() => void start()}>{busy ? "Please wait…" : assetId ? "Retry processing" : "Upload and prepare recipe"}</button>}
             {(busy || job) && <div className={styles.progress} role="status" aria-live="polite">
-              {stage === "uploading" ? <><strong>Uploading privately · {uploadProgress}%</strong><progress max={100} value={uploadProgress} /></> : stage === "confirming" ? "Confirming upload…" : stage === "creating_job" ? "Creating processing job…" : job && <><strong>{job.status === "candidate_ready" ? "Candidate ready for review" : job.status === "failed" ? "Processing failed" : `Processing: ${job.status.replaceAll("_", " ")}`}</strong><progress max={100} value={job.progressPercent}/><span>{job.progressPercent}%</span>{job.failureMessage && <p>{job.failureMessage}</p>}{job.recipeCandidateId && <Link className={styles.start} href={`/recipes/${job.recipeCandidateId}`}>Review candidate</Link>}</>}
+              {stage === "uploading" ? <><strong>Uploading privately · {uploadProgress}%</strong><progress max={100} value={uploadProgress} /></> : stage === "confirming" ? "Confirming upload…" : stage === "creating_job" ? "Creating processing job…" : job && <><strong>{job.status === "candidate_ready" ? "Your recipe is ready to review" : job.status === "failed" ? "Processing failed" : `Processing: ${job.status.replaceAll("_", " ")}`}</strong><progress max={100} value={job.progressPercent}/><span>{job.progressPercent}%</span>{job.failureMessage && <p>{job.failureMessage}</p>}{job.recipeCandidateId && <Link className={styles.start} href={`/recipes/${job.recipeCandidateId}`}>Check recipe</Link>}</>}
             </div>}
             {job?.status === "failed" && <button className={styles.start} type="button" onClick={() => { setJob(undefined); setStage("idle"); setError(""); }}>Try processing again</button>}
             <small className={styles.supported}>
@@ -269,7 +269,7 @@ export default function PreserveRecipePage() {
                 ],
                 [
                   "chef",
-                  "2. We prepare a candidate",
+                  "2. We prepare your recipe",
                   "Speech and observations remain attributable.",
                 ],
                 [

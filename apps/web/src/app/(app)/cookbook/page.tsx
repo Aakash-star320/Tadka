@@ -505,7 +505,7 @@ export default function CookbookPage() {
                           </span>
                           {recipe.contributor}
                         </p>
-                        <small>{recipe.lifecycle?.replaceAll("_", " ") ?? "Saved recipe"}</small>
+                        <small>{recipe.lifecycle === "candidate" || recipe.lifecycle === "in_review" ? "Ready to review" : recipe.lifecycle?.replaceAll("_", " ") ?? "Saved recipe"}</small>
                       </div>
                     </article>
                 ))}

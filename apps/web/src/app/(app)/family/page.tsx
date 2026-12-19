@@ -417,7 +417,7 @@ export default function FamilyPage() {
                 </h2>
                 <p>
                   No verified contributions yet. Uploaded videos become reviewable
-                  candidates first.
+                  recipes first.
                 </p>
               </article>
             </div>

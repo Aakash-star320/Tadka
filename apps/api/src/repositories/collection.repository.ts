@@ -69,7 +69,13 @@ export class DrizzleCollectionRepository implements CollectionRepository {
       .select()
       .from(collections)
       .where(and(active(auth), eq(collections.id, collectionId)));
-    return row ? toCollection(row) : null;
+    if (!row) return null;
+    const members = await this.db.select({ id: recipeVersions.id })
+      .from(collectionRecipeVersions)
+      .innerJoin(recipeVersions, eq(collectionRecipeVersions.recipeVersionId, recipeVersions.id))
+      .where(and(eq(collectionRecipeVersions.collectionId, collectionId), eq(recipeVersions.ownerUserId, auth.userId), isNull(recipeVersions.archivedAt)))
+      .orderBy(asc(recipeVersions.id));
+    return { ...toCollection(row), recipeIds: members.map((member) => member.id) };
   }
 
   public async list(auth: AuthContext, query: PageQuery) {

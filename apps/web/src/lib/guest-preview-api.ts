@@ -151,7 +151,7 @@ export async function guestPreviewApi<T>(path: string, init: RequestInit = {}): 
     } else if (action === "recipes" && method === "GET") {
       const recipes = (state.collectionRecipes[collectionId] ?? []).map((id) => state.recipes.find((item) => item.id === id)).filter((item): item is RecipeDetail => Boolean(item));
       result = pageItems(recipes, params);
-    } else if (!action && method === "GET") result = envelope(collection);
+    } else if (!action && method === "GET") result = envelope({ ...collection, recipeIds: (state.collectionRecipes[collectionId] ?? []).filter((id) => state.recipes.some((recipe) => recipe.id === id)) });
     else if (!action && method === "PUT") {
       Object.assign(collection, body, { updatedAt: now() }); writeState(state); result = envelope(collection);
     } else if (!action && method === "DELETE") {

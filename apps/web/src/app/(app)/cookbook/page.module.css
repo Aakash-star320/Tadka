@@ -1045,3 +1045,8 @@ a.card:focus-visible {
     transition: none;
   }
 }
+
+.collectionOpen, .collectionBack { border: 0; padding: 5px 0; background: transparent; color: #76183a; font: inherit; font-weight: 700; cursor: pointer; }
+.collectionOpen:hover, .collectionBack:hover { text-decoration: underline; text-underline-offset: 3px; }
+.collectionRecipe { display: block; color: inherit; text-decoration: none; }
+.collectionOpen:focus-visible, .collectionBack:focus-visible, .collectionRecipe:focus-visible { outline: 3px solid #d99a74; outline-offset: 3px; }

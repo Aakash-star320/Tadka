@@ -120,6 +120,7 @@ export const collectionSchema = z.object({
   name: z.string().min(1).max(160),
   description: z.string().max(2_000).optional(),
   coverImageAssetId: idSchema.optional(),
+  recipeIds: z.array(idSchema).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

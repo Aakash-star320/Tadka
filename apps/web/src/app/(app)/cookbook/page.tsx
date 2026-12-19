@@ -262,6 +262,19 @@ export default function CookbookPage() {
   const [newCollectionName, setNewCollectionName] = useState("");
   const [collectionError, setCollectionError] = useState("");
   const [creatingCollection, setCreatingCollection] = useState(false);
+  const [activeCollection, setActiveCollection] = useState<CollectionDetail>();
+  const [collectionRecipeIds, setCollectionRecipeIds] = useState<string[]>([]);
+  const [collectionLoading, setCollectionLoading] = useState(false);
+  const [collectionViewError, setCollectionViewError] = useState("");
+
+  async function openCollection(collection: CollectionDetail) {
+    setActiveCollection(collection); setCollectionRecipeIds([]); setCollectionViewError(""); setCollectionLoading(true);
+    try {
+      const result = await api<ApiSuccess<CollectionDetail>>(`/collections/${encodeURIComponent(collection.id)}`);
+      setCollectionRecipeIds(result.data.recipeIds ?? []);
+    } catch (cause) { setCollectionViewError(cause instanceof Error ? cause.message : "Could not load this collection."); }
+    finally { setCollectionLoading(false); }
+  }
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -514,6 +527,11 @@ export default function CookbookPage() {
 
           {tab === "collections" && (
             <>
+              {activeCollection ? <section aria-label={activeCollection.name}>
+                <button type="button" className={styles.collectionBack} onClick={() => setActiveCollection(undefined)}>? All collections</button>
+                <h2>{activeCollection.name}</h2>
+                {collectionLoading ? <p role="status">Loading recipes?</p> : collectionViewError ? <p role="alert">{collectionViewError}</p> : collectionRecipeIds.length === 0 ? <div className={styles.empty}><h2>No recipes yet</h2><p>Open a recipe and choose Add to collection.</p></div> : <div className={styles.grid}>{allRecipes.filter((recipe) => collectionRecipeIds.includes(recipe.id)).map((recipe) => <article className={styles.card} key={recipe.id}><Link className={styles.collectionRecipe} href={recipe.href}><div className={styles.thumb}><img src="/images/recipe-placeholder.png" alt="" loading="lazy" /></div><div className={styles.cardBody}><h2>{recipe.title}</h2><p>{recipe.contributor}</p></div></Link></article>)}</div>}
+              </section> : <>
               <form className={styles.toolbar} onSubmit={(event) => void addCollection(event)} aria-label="Create a collection">
                 <input className={styles.search} aria-label="Collection name" maxLength={160} value={newCollectionName} onChange={(event) => setNewCollectionName(event.target.value)} placeholder="Name a collection" required />
                 <button className={styles.primary} type="submit" disabled={creatingCollection || !newCollectionName.trim()}>{creatingCollection ? "Creating…" : "Create collection"}</button>
@@ -523,10 +541,11 @@ export default function CookbookPage() {
               {collections.map((collection) => (
                 <article className={styles.card} key={collection.id}>
                   <div className={styles.thumb}><img src="/images/collection-placeholder.svg" alt="" loading="lazy" decoding="async" /></div>
-                  <div className={styles.cardBody}><h2>{collection.name}</h2><p>{collection.description ?? "Recipe collection"}</p></div>
+                  <div className={styles.cardBody}><h2>{collection.name}</h2><p>{collection.description ?? "Recipe collection"}</p><button type="button" className={styles.collectionOpen} onClick={() => void openCollection(collection)}>View collection ?</button></div>
                 </article>
               ))}
               </div>}
+              </>}
             </>
           )}
 

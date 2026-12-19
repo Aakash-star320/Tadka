@@ -47,6 +47,7 @@ Error codes are stable machine-readable identifiers. Production responses never 
 
 - Processing jobs may omit attribution, select an owner-scoped contributor, or specify `sourceKind: "internet"`; a contributor and internet cannot both be selected. Internet attribution is retained on the generated recipe as its description.
 - Page query: `page` starts at 1; `pageSize` is 1–50.
+- `GET /collections/:id` includes `recipeIds`, the IDs of active recipes in that owned collection. Archived recipes are excluded.
 - `GET /recipes?view=summary` returns lightweight owner-scoped recipe cards; optional `source=internet` or `contributorId` filters apply only in summary view. Default `GET /recipes` continues to return full recipes.
 - `GET /recipes?view=labels` returns the authenticated owner's reusable label names. Up to 20 labels (1–80 characters each, unique ignoring case) may be submitted with a processing job or recipe create/update. New names are registered immediately; a processing job carries its labels into the candidate, and labels remain reusable if processing fails. Omitting labels in a recipe update leaves them unchanged; an empty array clears the recipe's labels without deleting the reusable names.
 - Recipe search requires a trimmed 1–120 character `q`; it is case-insensitive, parameterized, owner-scoped, and searches recipe title, labels, ingredient, contributor, and collection names.

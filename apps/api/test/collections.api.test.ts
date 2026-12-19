@@ -30,6 +30,8 @@ describe("collections", () => {
     expect(
       (await ctx.alice.post(`${url}/recipes`).send({ recipeId })).status,
     ).toBe(204);
+    expect((await ctx.alice.get(url)).body.data.recipeIds).toEqual([recipeId]);
+    expect((await ctx.bob.get(url)).status).toBe(404);
 
     expect((await ctx.alice.delete(url)).status).toBe(204);
     expect((await ctx.alice.get(url)).status).toBe(404);
@@ -46,6 +48,7 @@ describe("collections", () => {
     expect((await ctx.alice.delete(`${url}/recipes/${recipeId}`)).status).toBe(
       204,
     );
+    expect((await ctx.alice.get(url)).body.data.recipeIds).toEqual([]);
     expect((await ctx.alice.delete(`${url}/recipes/${recipeId}`)).status).toBe(
       404,
     );

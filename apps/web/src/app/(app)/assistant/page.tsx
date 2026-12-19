@@ -34,18 +34,6 @@ function formatTime(seconds: number) {
   return `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
 
-function recordingWav(pcm: Uint8Array) {
-  const buffer = new ArrayBuffer(44 + pcm.length);
-  const view = new DataView(buffer);
-  const write = (offset: number, value: string) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
-  write(0, "RIFF"); view.setUint32(4, 36 + pcm.length, true); write(8, "WAVE");
-  write(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true); view.setUint32(24, 16000, true); view.setUint32(28, 32000, true);
-  view.setUint16(32, 2, true); view.setUint16(34, 16, true); write(36, "data"); view.setUint32(40, pcm.length, true);
-  new Uint8Array(buffer, 44).set(pcm);
-  return new Blob([buffer], { type: "audio/wav" });
-}
-
 export default function AssistantPage() {
   const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
   const [selectedRecipeId, setSelectedRecipeId] = useState("");
@@ -58,15 +46,10 @@ export default function AssistantPage() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [speakAnswers, setSpeakAnswers] = useState(true);
-  const [recordingUrl, setRecordingUrl] = useState("");
-  const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
-  const [microphoneId, setMicrophoneId] = useState("");
-  const [inputLevel, setInputLevel] = useState(0);
   const stopRecording = useRef<(() => void) | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const unmounted = useRef(false);
   useEffect(() => { unmounted.current = false; return () => { unmounted.current = true; stopRecording.current?.(); player.current?.pause(); }; }, []);
-  useEffect(() => () => { if (recordingUrl) URL.revokeObjectURL(recordingUrl); }, [recordingUrl]);
 
   async function recordQuestion() {
     if (recording) { stopRecording.current?.(); return; }
@@ -94,23 +77,10 @@ export default function AssistantPage() {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: microphoneId ? { deviceId: { exact: microphoneId } } : true });
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      setMicrophones(devices.filter((device) => device.kind === "audioinput"));
-      setMicrophoneId(stream.getAudioTracks()[0]?.getSettings().deviceId ?? microphoneId);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const context = new AudioContext();
       await context.resume();
       const source = context.createMediaStreamSource(stream);
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 1024;
-      source.connect(analyser);
-      const levels = new Float32Array(analyser.fftSize);
-      const meter = window.setInterval(() => {
-        analyser.getFloatTimeDomainData(levels);
-        let peak = 0;
-        for (const sample of levels) peak = Math.max(peak, Math.abs(sample));
-        setInputLevel(Math.min(100, Math.round(peak * 400)));
-      }, 150);
       const processor = context.createScriptProcessor(4096, 1, 1);
       const chunks: Float32Array[] = [];
       source.connect(processor); processor.connect(context.destination);
@@ -118,11 +88,10 @@ export default function AssistantPage() {
       setRecording(true);
       const timer = window.setTimeout(() => stopRecording.current?.(), 20000);
       stopRecording.current = () => {
-        stopRecording.current = null; clearTimeout(timer); clearInterval(meter); processor.disconnect(); analyser.disconnect(); source.disconnect();
+        stopRecording.current = null; clearTimeout(timer); processor.disconnect(); source.disconnect();
         stream.getTracks().forEach((track) => track.stop()); void context.close();
         if (unmounted.current) return;
         setRecording(false);
-        setInputLevel(0);
         const length = chunks.reduce((n, chunk) => n + chunk.length, 0);
         const samples = new Float32Array(length); let offset = 0;
         for (const chunk of chunks) { samples.set(chunk, offset); offset += chunk.length; }
@@ -133,7 +102,6 @@ export default function AssistantPage() {
           const sample = Math.max(-1, Math.min(1, samples[Math.floor(i * context.sampleRate / 16000)] ?? 0));
           view.setInt16(i * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
         }
-        setRecordingUrl(URL.createObjectURL(recordingWav(pcm)));
         let binary = ""; for (let i = 0; i < pcm.length; i += 8192) binary += String.fromCharCode(...pcm.subarray(i, i + 8192));
         setTranscribing(true);
         void api<ApiSuccess<{ transcript: string }>>(`/recipes/${encodeURIComponent(selectedRecipeId)}/assistant`, {
@@ -308,10 +276,7 @@ export default function AssistantPage() {
             )}
 
             <label className={styles.voiceToggle}><input type="checkbox" checked={speakAnswers} onChange={(event) => setSpeakAnswers(event.target.checked)} /> Speak answers aloud</label>
-            {microphones.length > 0 && <label className={styles.voiceToggle}>Microphone: <select value={microphoneId} disabled={recording || transcribing} onChange={(event) => setMicrophoneId(event.target.value)}>{microphones.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Microphone ${index + 1}`}</option>)}</select></label>}
-            {recording && <label className={styles.voiceToggle}>Microphone level: <meter min="0" max="100" value={inputLevel}>{inputLevel}%</meter></label>}
-            <p role="status" aria-live="polite">{recording ? "Listening… Click Stop when you finish." : transcribing ? "Transcribing your question…" : ""}</p>
-            {recordingUrl && <div className={styles.recordingPreview}><span>Latest recording</span><audio controls src={recordingUrl}>Your browser cannot play this recording.</audio><a href={recordingUrl} download="tadka-voice-question.wav">Download recording</a></div>}
+            {(recording || transcribing) && <p className={styles.voiceStatus} role="status" aria-live="polite">{recording ? "Listening…" : "Preparing your question…"}</p>}
             <form className={styles.composer} onSubmit={(event) => void ask(event)}>
               <textarea
                 id="assistant-question"

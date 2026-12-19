@@ -137,10 +137,16 @@ export async function guestPreviewApi<T>(path: string, init: RequestInit = {}): 
     const collectionId = decodeURIComponent(rawId ?? "");
     const collection = state.collections.find((item) => item.id === collectionId);
     if (!collection) routeError("Collection not found.");
-    if (action === "recipes" && recipeId) {
+    if (action === "recipes" && method === "POST" && !recipeId) {
       const selected = state.collectionRecipes[collectionId] ?? [];
-      if (method === "POST" && !selected.includes(String(body.recipeId))) selected.push(String(body.recipeId));
-      if (method === "DELETE") state.collectionRecipes[collectionId] = selected.filter((id) => id !== decodeURIComponent(recipeId));
+      const selectedRecipeId = typeof body.recipeId === "string" ? body.recipeId : "";
+      if (!state.recipes.some((item) => item.id === selectedRecipeId)) routeError("Recipe not found.");
+      if (!selected.includes(selectedRecipeId)) selected.push(selectedRecipeId);
+      state.collectionRecipes[collectionId] = selected;
+      writeState(state); result = undefined;
+    } else if (action === "recipes" && recipeId && method === "DELETE") {
+      const selected = state.collectionRecipes[collectionId] ?? [];
+      state.collectionRecipes[collectionId] = selected.filter((id) => id !== decodeURIComponent(recipeId));
       writeState(state); result = undefined;
     } else if (action === "recipes" && method === "GET") {
       const recipes = (state.collectionRecipes[collectionId] ?? []).map((id) => state.recipes.find((item) => item.id === id)).filter((item): item is RecipeDetail => Boolean(item));

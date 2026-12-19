@@ -8,6 +8,7 @@ import { getAccessToken } from "../../../../lib/cognito";
 import styles from "./page.module.css";
 import { RecipeAssistant } from "./recipe-assistant";
 import { RecipeLabels } from "../../../../components/recipe-labels";
+import { RecipeCollection } from "../../../../components/recipe-collection";
 import { Icon } from "../../../../components/icon";
 
 const api = createApiClient(getAccessToken);
@@ -141,6 +142,7 @@ export function RealRecipeReview({ recipeId }: { recipeId: string }) {
         </ul>
       </div>
       <div className={styles.actions}>
+        {!editing && <RecipeCollection recipeId={recipeId} />}
         {editing ? <>
           <button type="button" disabled={saving} onClick={() => { loadDraft(recipe); setEditing(false); setError(""); }}>Cancel</button>
           <button className={styles.primary} type="button" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save changes"}</button>

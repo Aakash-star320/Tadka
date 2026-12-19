@@ -1,0 +1,10 @@
+﻿.container { position: relative; }
+.trigger, .row button { border: 1px solid #6e1739; border-radius: 10px; background: #6e1739; color: #fffaf5; padding: 10px 15px; font: inherit; font-weight: 700; cursor: pointer; }
+.panel { position: absolute; right: 0; z-index: 4; width: min(300px, calc(100vw - 36px)); margin-top: 8px; padding: 16px; background: #fffaf5; border: 1px solid #e3c8b8; border-radius: 14px; box-shadow: 0 10px 30px #4b183622; color: #48132e; }
+.panel label { display: block; font-size: .85rem; font-weight: 700; margin-bottom: 8px; }
+.panel p { margin: 8px 0; font-size: .85rem; line-height: 1.4; }
+.panel a { color: #76183a; }
+.row { display: flex; gap: 8px; }
+.row select { min-width: 0; flex: 1; border: 1px solid #ddbca9; border-radius: 8px; background: white; padding: 9px; font: inherit; }
+.row button:disabled { opacity: .6; }
+.trigger:focus-visible, .row button:focus-visible, .row select:focus-visible { outline: 3px solid #d99a74; outline-offset: 2px; }

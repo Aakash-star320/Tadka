@@ -1,118 +1,147 @@
-# Tadka
+﻿# Tadka
 
-Tadka is a family cookbook for preserving recipes, the people who shared them, and the details that distinguish one family’s version from another. It supports recipe capture and review, contributor attribution, collections, ingredient-based discovery, and cooking questions grounded in saved recipes.
+### Every recipe has a story. Keep yours alive.
 
-## Product overview
+“Add **thoda sa namak**.” “Cook it until it looks right.” “You’ll know when the dough feels ready.”
 
-### Browse as a guest
+Family recipes are often shared through words, gestures, and the little techniques a cook has learned over time. Tadka helps turn those moments into recipes that are easier to find, follow, and pass on—while keeping them connected to the people who shared them.
 
-The entry page is sign-in. **Try without login** opens the same cookbook experience with a prefilled set of recipes, contributors, and collections. Guest changes are held in browser storage and kept separate from account data. Guest recipe capture uses a local flow; it does not upload a video for server processing.
+**Tadka turns cooking videos into reviewable recipes**, preserving natural quantity wording, contributor attribution, and links to the original recording. It also brings those recipes together in a searchable family cookbook with collections, labels, and a recipe-aware assistant.
 
-### Use an account
+**[Try Tadka](https://tadka.amplify.app/)** · **[Explore the source](https://github.com/Aakash-star320/Tadka)**
 
-Sign-in uses Amazon Cognito. An account starts with its own cookbook and can preserve a cooking video, review and edit the resulting recipe, attribute it to a contributor, apply labels, organize recipes into collections, and ask questions about saved cooking knowledge. Account data is stored through the authenticated API and PostgreSQL; original media is stored privately in S3.
+Built for **AWS Winter Hacks**.
 
-### Cookbook principles
+## From a cooking video to a family recipe
 
-- Contributor speech, visual observations, AI inferences, user edits, and general advice stay separately attributable.
-- Natural quantity wording such as “thoda sa,” “one handful,” and “salt to taste” is preserved.
-- Contributor-specific recipe versions remain distinct and are never silently merged.
-- Generated recipe candidates require user review before approval.
-- Original videos remain private. Playback uses short-lived authorized URLs; storage keys are never exposed to the browser.
+Imagine a recording of your grandmother making namak para. She says “thoda sa namak,” kneads the dough by feel, and explains the next step as she cooks.
 
-## Repository layout
+1. **Upload the video.** Choose **Preserve a Recipe**, select the recording, and choose the contributor. Videos found online can be marked as an internet source.
+2. **Prepare the recipe.** Tadka transcribes the audio and creates a recipe with ingredients and step-by-step instructions. The cook’s natural quantity wording stays part of the recipe.
+3. **Review and edit.** Read the ingredients and instructions, adjust details, and save changes. When visual analysis provides an estimate, the AI suggestion is shown separately from what the cook said.
+4. **Watch a moment.** Open a linked video moment for an available step to revisit the original explanation or cooking technique.
+5. **Keep it in your cookbook.** Add labels, organize recipes into collections, and return to them whenever you want to cook.
 
-| Path | Responsibility |
+Different family members can have their own versions of the same dish. Mom’s namak para and Grandma’s namak para can both have a place in the cookbook.
+
+## Features
+
+- **Cooking video to recipe:** Turn a recording into an editable recipe with ingredients and ordered instructions.
+- **Natural quantities:** Keep phrases such as “thoda sa,” “one handful,” and “salt to taste” in the contributor’s words.
+- **Evidence and provenance:** Connect generated recipe details to transcript excerpts and distinguish contributor speech from AI observations and suggestions.
+- **Video moments:** Play short clips linked to available recipe steps.
+- **Contributors:** Credit the person who shared a recipe and preserve their individual version.
+- **Collections and labels:** Organize recipes into groups such as **Tea-Time Snacks**, **Festival Food**, or **Grandma’s Recipes**.
+- **Search and ingredients:** Search the cookbook or select ingredients you have to discover matching recipes.
+- **Ask Tadka:** Ask questions about a selected recipe using its saved ingredients, instructions, and evidence. Voice input and optional spoken answers make it convenient to use while cooking.
+- **Try without login:** Explore a ready-to-browse guest cookbook with recipes, contributors, and collections. Guest changes are kept in browser storage; the full video-processing flow is available to signed-in users.
+
+## Understanding “thoda sa”
+
+A cook may describe a quantity without using a measuring spoon. Tadka keeps that original wording and can also examine a short, silent video clip using **Twelve Labs Pegasus** when the transcript identifies an eligible ambiguous quantity.
+
+Pegasus can look for written quantities or visible clues such as the utensil and how much appears to be poured. Its observation is returned with a confidence level—**high, medium, or low**—and Tadka presents a qualifying estimate as a separate suggestion with an explanation. This makes it easier to see both the contributor’s words and the AI’s interpretation while reviewing the recipe.
+
+## How it works
+
+```mermaid
+flowchart LR
+    User["User / Next.js web app"] -->|Sign in| Cognito["Amazon Cognito"]
+    User -->|Requests| API["Express API · ECS Fargate"]
+    API -->|Short-lived upload URL| User
+    User -->|Direct video upload| S3["Private Amazon S3"]
+    API <--> DB["Amazon RDS · PostgreSQL"]
+    DB -->|Processing jobs| Worker["ECS worker"]
+    S3 -->|Original video| Worker
+    Worker -->|Extracted audio| Transcribe["Amazon Transcribe"]
+    Transcribe -->|Transcript| Gemini["Gemini"]
+    Gemini --> Draft["Recipe for review"]
+    Worker -->|Short silent clip| Pegasus["Twelve Labs Pegasus"]
+    Pegasus -->|Quantity suggestion| Draft
+    Draft --> User
+    API -->|Question, recipe and evidence| Assistant["Recipe assistant · Groq"]
+    Assistant -->|Answer| API
+    API -->|Optional speech synthesis| Polly["Amazon Polly"]
+```
+
+The Next.js application is hosted on **AWS Amplify**, with **Amazon Cognito** handling account sign-in. The Express API and background worker run on **Amazon ECS with AWS Fargate**. The browser uploads original videos directly to private **Amazon S3** storage using short-lived URLs, while **Amazon RDS for PostgreSQL** stores recipes, contributors, collections, evidence, and processing jobs.
+
+The worker uses **FFmpeg** to extract audio and **Amazon Transcribe** to produce a transcript. **Gemini** helps structure the recipe, and **Twelve Labs Pegasus** can analyze short silent clips for eligible quantity suggestions. The recipe assistant uses saved recipe context with **Groq**, with **Amazon Transcribe Streaming** and **Amazon Polly** supporting voice interaction. The code also includes configurable **Amazon Bedrock** integrations for recipe extraction and quantity analysis, and a Gemini option for the assistant.
+
+The original video remains private. Recipe details and AI suggestions are designed to be reviewed alongside their source material.
+
+## Tech stack
+
+| Area | Technologies |
 | --- | --- |
-| `apps/web` | Next.js interface, Cognito sign-in, guest cookbook, recipe and collection flows |
-| `apps/api` | Express API, authentication, validation, owner-scoped application services |
-| `apps/ai-service` | Internal processing worker, transcription and recipe extraction adapters, assistant services |
-| `packages/contracts` | Shared Zod validation, DTOs, auth context, and repository interfaces |
-| `packages/db` | PostgreSQL schema, Drizzle client, and migrations |
-| `docs` | Architecture, API contract, and product decision records |
+| Frontend | Next.js, React, TypeScript |
+| API and contracts | Express, Node.js, TypeScript, Zod |
+| Processing | Python, FFmpeg, Amazon Transcribe |
+| AI and voice | Gemini, Twelve Labs Pegasus, Groq, Amazon Polly, Amazon Bedrock integrations |
+| Data and storage | PostgreSQL, Drizzle ORM, Amazon RDS, Amazon S3 |
+| Hosting and identity | AWS Amplify, Amazon ECS, AWS Fargate, Amazon Cognito, Amazon ECR |
+| Tooling | pnpm, Docker, Vitest |
 
-The web app calls the API for account data. It does not receive provider secrets or direct access to private storage. The processing worker is internal and does not expose a public HTTP API.
+## Get started
 
-## Requirements
+### Explore the guest cookbook
 
-- Node.js compatible with the installed Next.js and TypeScript toolchain.
-- Corepack and pnpm 10 (the repository declares `pnpm@10.0.0`).
-- Python for the API’s assistant and video-clip helpers. Python and FFmpeg are also needed for video processing; see [`apps/ai-service/README.md`](apps/ai-service/README.md).
-- Configured Cognito, PostgreSQL, AWS S3, and any selected AI providers for account-backed processing. Guest browsing only needs the web app.
-
-## Quick start: web app
-
-Install workspace dependencies and start Next.js from the repository root:
+Visit **[tadka.amplify.app](https://tadka.amplify.app/)** and choose **Try without login**. To run the web app locally:
 
 ```bash
 corepack pnpm install
 corepack pnpm --filter @tadka/web dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Choose **Try without login** to explore seeded cookbook content without configuring backend services.
+Open [http://localhost:3000](http://localhost:3000) and select **Try without login**.
 
-To sign in, copy `apps/web/.env.example` to `apps/web/.env.local` and set the Cognito region, user pool ID, app client ID, and API base URL. The frontend Cognito values must match the API’s Cognito configuration.
+### Run the account-backed application
 
-## Run the account-backed services
+The full application uses Node.js, pnpm 10, Python, FFmpeg, PostgreSQL, Cognito, a private S3 bucket, and the selected AI provider credentials.
 
-### 1. Configure environment
+1. Copy `.env.example` to `.env` and configure the database, Cognito, AWS region, private media bucket, and web origin. Configure provider credentials in the appropriate environment files or a secrets manager.
+2. Copy `apps/web/.env.example` to `apps/web/.env.local` and configure the public API and Cognito settings.
+3. Apply the database migrations:
 
-Copy the root `.env.example` to `.env` and configure at least:
+   ```bash
+   corepack pnpm --filter @tadka/db db:migrate
+   ```
 
-- `DATABASE_URL` for PostgreSQL.
-- `COGNITO_REGION`, `COGNITO_USER_POOL_ID`, and `COGNITO_APP_CLIENT_ID`.
-- `WEB_ORIGIN` (usually `http://localhost:3000`).
-- `AWS_REGION` and `S3_MEDIA_BUCKET` for private media storage.
-- `ASSISTANT_PYTHON` if the API should use a Python executable outside its default `apps/ai-service/.venv` location.
+4. Start the API and web app in separate terminals:
 
-Use `apps/web/.env.example` for public frontend settings. Set secrets only in ignored local environment files or a secrets manager; never commit them.
+   ```bash
+   corepack pnpm --filter @tadka/api dev
+   ```
 
-### 2. Apply database migrations
+   ```bash
+   corepack pnpm --filter @tadka/web dev
+   ```
 
-The database package contains the PostgreSQL schema and committed Drizzle migrations. Set `DATABASE_URL` in the root `.env`, then run:
+5. Install the Python dependencies, configure the processing worker and providers, and start the worker as described in the [AI service guide](apps/ai-service/README.md).
 
-```bash
-corepack pnpm --filter @tadka/db db:migrate
-```
+See the [API guide](apps/api/README.md) and [web guide](apps/web/README.md) for service configuration. Keep credentials in ignored environment files or a secrets manager.
 
-The database client validates TLS with the RDS CA bundle checked into `packages/db/certs`; use a database host whose certificate matches that bundle.
+## Repository structure
 
-### 3. Start the API and web app
+| Path | Purpose |
+| --- | --- |
+| `apps/web` | Next.js interface and guest cookbook |
+| `apps/api` | Express API, authentication, services, and repositories |
+| `apps/ai-service` | Video processing worker, AI integrations, and assistant |
+| `packages/contracts` | Shared schemas, DTOs, and interfaces |
+| `packages/db` | PostgreSQL schema, client, and migrations |
+| `docs` | Architecture, API contract, and project decisions |
 
-In separate terminals, from the repository root:
-
-```bash
-corepack pnpm --filter @tadka/api dev
-```
-
-```bash
-corepack pnpm --filter @tadka/web dev
-```
-
-The API listens on port `3001` by default; the web app uses `NEXT_PUBLIC_API_BASE_URL` (defaults to `http://localhost:3001/api`). The API requires a working database, Cognito configuration, AWS region, private media bucket, and matching `WEB_ORIGIN`. It starts Python helpers for recipe assistance and step-clip playback; install the AI service requirements and FFmpeg for these features. Set `ASSISTANT_PYTHON` if the Python executable is not at `apps/ai-service/.venv`.
-
-### 4. Run the processing worker when needed
-
-The processing worker runs separately from the API and web app. Install `apps/ai-service/requirements.txt`, install FFmpeg, configure the worker environment, and follow the mode and provider instructions in [`apps/ai-service/README.md`](apps/ai-service/README.md). The worker needs database access and server-side AWS permissions. Do not run its development mode in production.
-
-## Workspace commands
-
-Run from the repository root:
+## Useful commands
 
 ```bash
 corepack pnpm -r typecheck
 corepack pnpm --filter @tadka/web build
 corepack pnpm --filter @tadka/api test
-corepack pnpm --filter @tadka/api lint
 ```
 
-Start an individual service with `corepack pnpm --filter @tadka/<package> dev`; available package scripts are defined in each package’s `package.json`. Python worker tests and instructions are in `apps/ai-service/README.md`.
+More details: [Architecture](docs/architecture.md) · [API contract](docs/api-contract.md) · [Decisions](docs/decisions.md) · [AI service guide](apps/ai-service/README.md)
 
-## Architecture and API
+---
 
-- [Architecture](docs/architecture.md) describes service ownership, media privacy, data lifecycle, and domain invariants.
-- [API contract](docs/api-contract.md) documents request validation and response envelopes.
-- [Decisions](docs/decisions.md) records product and infrastructure choices.
-- [API README](apps/api/README.md), [web README](apps/web/README.md), [database README](packages/db/README.md), and [AI service README](apps/ai-service/README.md) have service-specific details.
-
-The API uses authenticated, owner-scoped routes for recipes, contributors, collections, uploads, processing jobs, recipe questions, and short-lived step clips. Shared request schemas and DTOs live in `@tadka/contracts`; do not duplicate them in a service. Database schema changes require an approved decision and migration.
+Every family has its own way of cooking. Tadka helps keep those recipes—and the people behind them—close.
